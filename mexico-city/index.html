@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Voxel Mexico City</title>
+<meta name="description" content="An explorable voxel (Minecraft-like) 3D model of Mexico City on its real street map: the Zócalo, Reforma, Chapultepec and Coyoacán with the Casa Azul. Walk, fly or orbit landmarks picked from a metro-style line, get directions on foot and by Metro between them and ride along the route, change the time of day, and follow a sound map. Works on phones. Three.js city walk, also: voxel CDMX, block city, virtual tour.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Monoton&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--pink:#e0257c;--ink:#fff;--panel:rgba(38,16,32,.78);--rule:rgba(255,255,255,.18)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#d9b08c;color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif}
+[hidden]{display:none!important}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none;cursor:grab}
+#view:active{cursor:grabbing}
+button{font:500 15px/1 Rubik,system-ui,sans-serif;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+.panel{background:var(--panel);border-radius:14px}
+
+#intro{position:fixed;left:max(5vw,20px);top:max(6vh,24px);max-width:min(520px,calc(100vw - 40px));text-shadow:0 1px 14px rgba(60,20,30,.55);transition:opacity .6s,transform .6s}
+#intro h1{font:400 clamp(58px,13vw,136px)/.95 Monoton,Rubik,sans-serif;margin:0 0 10px;color:#fff}
+#intro p{margin:0 0 20px;font-size:clamp(16px,2vw,19px);max-width:36ch}
+#enter{display:flex;gap:10px;flex-wrap:wrap}
+.big{min-height:52px;padding:0 26px;border-radius:12px;font-size:17px;background:var(--panel);text-shadow:none}
+.big.main{background:var(--pink)}
+.big:hover{filter:brightness(1.14)}
+#load{width:min(340px,80vw)}
+#load i{display:block;height:8px;border-radius:4px;background:rgba(40,12,30,.45);overflow:hidden;margin-bottom:8px}
+#bar{display:block;height:100%;width:0;background:var(--pink);border-radius:4px;transition:width .25s}
+body:not(.in) #top,body:not(.in) #map{visibility:hidden}
+.in #intro{opacity:0;transform:translateY(-14px);pointer-events:none;visibility:hidden;transition:opacity .4s,transform .4s,visibility 0s .4s}
+
+#top{position:fixed;top:14px;right:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 28px)}
+#modes{display:flex;padding:4px}
+#modes button,#tour,#sound,#goclose,#swap,#legstop{min-height:44px;padding:0 15px;border-radius:10px}
+#modes button[aria-pressed=true],#tour[aria-pressed=true],#sound[aria-pressed=true]{background:var(--pink)}
+#dir{min-height:52px;padding:0 20px;border-radius:14px;background:#ffd23f;color:#2a1022;font-weight:700}
+#dir:hover{background:#ffdf73}
+#modes button:hover,#tour:hover,#sound:hover{background:rgba(255,255,255,.14)}
+#modes button[aria-pressed=true]:hover{background:var(--pink)}
+#day{display:flex;align-items:center;gap:10px;padding:0 14px;min-height:52px}
+#clock{font-weight:700;font-variant-numeric:tabular-nums;width:3.1em}
+#time{width:130px;height:44px;margin:0;background:none;-webkit-appearance:none;appearance:none;cursor:pointer}
+#time::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:linear-gradient(90deg,#141b45 0 19%,#f2a477 25%,#7fc0ea 34% 62%,#ffc069 70%,#e5615c 76%,#141b45 84%)}
+#time::-moz-range-track{height:10px;border-radius:5px;background:linear-gradient(90deg,#141b45 0 19%,#f2a477 25%,#7fc0ea 34% 62%,#ffc069 70%,#e5615c 76%,#141b45 84%)}
+#time::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-6px;border-radius:6px;background:#fff;border:0}
+#time::-moz-range-thumb{width:22px;height:22px;border-radius:6px;background:#fff;border:0}
+
+#cap{position:fixed;left:16px;bottom:178px;width:min(380px,calc(100vw - 32px));padding:14px 18px 16px;opacity:0;transition:opacity .4s}
+#cap h2{margin:0 0 4px;font-size:22px;line-height:1.15;font-weight:700}
+#cap p{margin:0;font-size:15px}
+.in #cap{opacity:1}
+#map{position:fixed;right:16px;bottom:178px;width:206px;padding:10px 12px 9px;opacity:0;transition:opacity .4s}
+.in #map{opacity:1}
+#map b,#step{font-size:13px;font-weight:500;display:block}
+#radar{display:block;width:182px;height:182px;margin:5px 0}
+#hint{position:fixed;left:50%;top:84px;width:max-content;transform:translateX(-50%);padding:9px 16px;font-size:15px;opacity:0;transition:opacity .5s;pointer-events:none;max-width:calc(100vw - 32px);text-align:center}
+.in #hint{opacity:1}.in #hint.off{opacity:0}
+
+#bar2{position:fixed;left:0;right:0;bottom:0;background:var(--panel);padding:0 0 6px}
+#lines{display:flex;gap:6px;padding:8px 14px 0}
+#lines button{min-height:44px;padding:0 16px;border-radius:10px;font-size:15px;background:rgba(255,255,255,.1)}
+#lines button[aria-pressed=true]{background:var(--lc)}
+#line{display:flex;position:relative;overflow-x:auto;scrollbar-width:none;padding:0 10px;justify-content:safe center}
+#line::-webkit-scrollbar{display:none}
+#line button{flex:1 0 82px;max-width:112px;padding:10px 2px 6px;font-size:13px;line-height:1.15;position:relative;display:flex;flex-direction:column;align-items:center;gap:7px;color:rgba(255,255,255,.86)}
+#line button::before{content:"";position:absolute;top:30px;left:0;right:0;height:9px;background:var(--lc)}
+#line button:first-child::before{left:50%}#line button:last-child::before{right:50%}
+#line svg{width:50px;height:50px;padding:8px;border-radius:13px;background:var(--lc);position:relative;fill:none;stroke:#fff;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;transition:background .2s,stroke .2s}
+#line button:hover svg{filter:brightness(1.2)}
+#line button[aria-current=true]{color:#fff;font-weight:700}
+#line button[aria-current=true] svg{background:#fff;stroke:var(--lc)}
+#credit{position:fixed;right:14px;bottom:158px;font-size:13px;text-shadow:0 1px 5px rgba(0,0,0,.75);margin:0}
+#credit a{color:inherit}
+#go{position:fixed;left:16px;bottom:16px;top:auto;width:min(420px,calc(100vw - 32px));max-height:calc(100% - 100px);overflow-y:auto;padding:14px 18px 16px;background:#2a1022;z-index:3}
+#go header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#go h2{margin:0;font-size:22px;line-height:1.15}
+#goclose,#swap,#legstop{background:rgba(255,255,255,.13);border-radius:10px;padding:0 15px}
+#pick{display:grid;grid-template-columns:3em minmax(0,1fr) auto;gap:8px 10px;align-items:center;margin:12px 0}
+#pick #swap{grid-column:3;grid-row:1/3;align-self:center}
+#pick select{width:100%;min-height:46px;font:500 16px Rubik,system-ui,sans-serif;color:#fff;background:#4a2440;border:0;border-radius:10px;padding:0 10px}
+#pick select:focus-visible{outline:3px solid #ffd23f}
+#total{margin:4px 0 6px;font-size:30px;line-height:1.1;font-weight:700}
+#steps{list-style:none;margin:0 0 14px;padding:0}
+#steps li,#legtext{display:flex;gap:12px;align-items:center}
+#steps li{padding:9px 0;border-top:1px solid var(--rule)}
+#steps span,#legtext span{flex:1}
+#steps b,#legtext b{display:block;font-weight:500;line-height:1.25}
+#steps small,#legtext small{font-size:14px;opacity:.82}
+#steps em{font-style:normal;font-weight:500;white-space:nowrap}
+#steps i,#legtext i{flex:none;width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font:700 16px Rubik,sans-serif}
+i.wk{background:radial-gradient(circle,#ff2d8f 0 4px,transparent 5px) 0 0/11.3px 11.3px,#4a2440}
+#goact{display:flex;gap:10px;flex-wrap:wrap}
+#goact .big{flex:1 1 150px;padding:0 14px}
+#goact #foot{background:rgba(255,255,255,.13)}
+#note{margin:12px 0 0;font-size:13px;opacity:.85}
+#leg{position:fixed;left:50%;transform:translateX(-50%);bottom:178px;width:min(480px,calc(100vw - 24px));padding:12px 14px;display:flex;gap:12px;align-items:center;background:#2a1022}
+#legtext{flex:1}
+.going #cap,.going #map,.going #hint,.going #credit,.riding #cap,.riding #hint,.riding #map,.riding #bar2,.riding #credit{display:none}
+.riding #leg{bottom:max(22px,env(safe-area-inset-bottom,0px))}
+#stick{position:fixed;width:116px;height:116px;margin:-58px 0 0 -58px;border-radius:50%;background:rgba(38,16,32,.4);pointer-events:none}
+#stick i{position:absolute;inset:34px;border-radius:50%;background:rgba(255,255,255,.75)}
+.nogl #view,.nogl #load i,.nogl #bar2{display:none}.nogl{background:#5a2342}
+.bare #top,.bare #cap,.bare #map,.bare #bar2,.bare #hint,.bare #credit{display:none}
+
+@media (max-width:760px){
+  #intro{top:max(9vh,60px)}
+  #intro p{max-width:30ch}
+  #top{left:10px;right:10px;top:10px;gap:6px;justify-content:space-between;max-width:none}
+  #modes{order:1}#dir{order:2;padding:0 15px}#day{order:3}#tour{order:4}#sound{order:5}
+  #modes button,#tour,#sound{padding:0 11px}
+  #time{width:92px}#day{gap:6px;padding:0 10px}
+  #cap{left:10px;bottom:182px;width:calc(100vw - 148px);padding:10px 14px}
+  #cap h2{font-size:18px}#cap p{font-size:13px;line-height:1.35}
+  #map{right:10px;bottom:182px;width:118px;padding:7px 8px}
+  #radar{width:102px;height:102px}
+  #hint{top:132px;width:max-content}
+  #credit{bottom:160px;right:10px}
+  #go{left:0;right:0;bottom:0;width:100%;max-height:78%;border-radius:18px 18px 0 0;padding:14px 16px max(16px,env(safe-area-inset-bottom,0px))}
+  #total{font-size:26px}
+}
+@media (max-height:560px){#cap p,#map b,#step{display:none}#cap,#map{bottom:162px}#intro{top:70px}#intro h1{font-size:60px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Voxel model of central Mexico City. Use the station buttons to move between landmarks."></canvas>
+
+<header id="intro">
+  <h1>CDMX</h1>
+  <p>Mexico City in voxels, built on its real street plan. Walk the centre, visit Coyoacán, and see how to get from one to the other.</p>
+  <div id="load"><i><span id="bar"></span></i><span id="loadtext">Reading the map</span></div>
+  <div id="enter" hidden><button class="big main" id="walk" type="button">Walk the city</button><button class="big" id="coyo" type="button">Go to Coyoacán</button><button class="big" id="look" type="button">See it from above</button></div>
+</header>
+
+<div id="top">
+  <button id="dir" type="button">Directions</button>
+  <div id="modes" class="panel" role="group" aria-label="How to move"><button id="m-orbit" type="button" aria-pressed="true">Orbit</button><button id="m-walk" type="button" aria-pressed="false">Walk</button><button id="m-fly" type="button" aria-pressed="false">Fly</button></div>
+  <label id="day" class="panel"><span id="clock">16:20</span><input id="time" type="range" min="0" max="24" step="0.1" value="16.3" aria-label="Time of day"></label>
+  <button id="tour" class="panel" type="button" aria-pressed="false">Tour</button>
+  <button id="sound" class="panel" type="button" aria-pressed="false">Sound</button>
+</div>
+<div id="hint" class="panel" role="status"></div>
+<section id="cap" class="panel" aria-live="polite" hidden><h2 id="cap-t"></h2><p id="cap-f"></p></section>
+<aside id="map" class="panel" aria-label="Sound map"><b>Sound map</b><canvas id="radar" width="364" height="364"></canvas><span id="step">Over the city</span></aside>
+<p id="credit">Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></p>
+<nav id="bar2" aria-label="Landmarks"><div id="lines" role="group" aria-label="Neighbourhood"></div><div id="line"></div></nav>
+<section id="go" class="panel" aria-label="Directions" hidden>
+  <header><h2>How to get there</h2><button id="goclose" type="button">Close</button></header>
+  <div id="pick"><label for="from">From</label><select id="from"></select><label for="to">To</label><select id="to"></select><button id="swap" type="button">Swap</button></div>
+  <p id="total" role="status"></p>
+  <ol id="steps"></ol>
+  <div id="goact"><button id="ride" class="big main" type="button">Ride the route</button><button id="foot" class="big" type="button">Start on foot</button></div>
+  <p id="note">Times are estimates from map distances, with waiting and changing included, so check a live app on the day. On most Metro lines the front cars are kept for women and children at busy hours.</p>
+</section>
+<section id="leg" class="panel" aria-live="polite" hidden><div id="legtext"></div><button id="legstop" type="button">Stop</button></section>
+<div id="stick" hidden><i></i></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<script src="data/city-data.js"></script>
+<script src="data/coyoacan-data.js"></script>
+<script src="data/metro-data.js"></script>
+<script src="src/landmarks.js"></script>
+<script src="src/worker.js"></script>
+<script src="src/main.js"></script>
+<script src="src/life.js"></script>
+<script src="src/route.js"></script>
+<script src="src/sound.js"></script>
+<script src="src/ui.js"></script>
+</body>
+</html>
