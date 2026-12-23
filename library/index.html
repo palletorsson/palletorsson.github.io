@@ -266,6 +266,41 @@ nav button { min-height:40px }
   #home { font-size:0; gap:0 }
   nav button { padding:0 8px }
 }
+/* The music player moves above the view controls on narrow screens. */
+#player { position:relative; display:flex; align-items:center; height:46px; gap:0 }
+#player button { min-height:44px; border-radius:40px }
+#player button:hover { background:#fff2 }
+#music { padding:0 12px 0 15px; font-size:14px; font-weight:600 }
+#music svg { width:18px }
+#player[data-playing] #music { background:var(--gold); color:var(--ink) }
+#player[data-playing] .note, #player:not([data-playing]) .meter { display:none }
+.meter { display:flex; align-items:center; justify-content:center; width:18px; height:18px; gap:2px }
+.meter i { width:2.5px; height:14px; border-radius:2px; background:currentColor }
+.meter i:nth-child(odd) { height:8px }
+@media (prefers-reduced-motion:no-preference) {
+  .meter i { animation:sway .75s ease-in-out infinite alternate }
+  .meter i:nth-child(2) { animation-delay:-.43s }
+  .meter i:nth-child(3) { animation-delay:-.18s }
+  .meter i:nth-child(4) { animation-delay:-.64s }
+}
+@keyframes sway { from { transform:scaleY(.5) } to { transform:scaleY(1.2) } }
+#levels { width:44px }
+#levels svg { width:18px }
+#levels[aria-expanded=true] { color:var(--gold) }
+#levels[data-muted] .sound, #levels:not([data-muted]) .silent { display:none }
+#mixer { position:absolute; bottom:calc(100% + 10px); right:0; width:208px; border-radius:18px;
+  padding:15px 16px 7px; color:var(--paper); background:#211e16ef }
+#mixer label { display:flex; align-items:center; justify-content:space-between; font:18px var(--serif) }
+#percent { font:600 12px "Segoe UI",sans-serif; color:var(--gold); font-variant-numeric:tabular-nums }
+#volume { display:block; padding:0; margin:0; height:42px; accent-color:var(--gold); cursor:pointer;
+  background:transparent; border:0; touch-action:none }
+@media(max-width:550px) {
+  #player { position:absolute; bottom:56px; right:0 }
+}
+@media(max-width:385px) {
+  #mixer { width:184px; padding:12px 11px 5px }
+  #mixer label { font-size:17px }
+}
 </style>
 <noscript><style>main,dialog{display:none}body{overflow:auto;padding:36px 22px;line-height:1.55}a{color:#ffe085}</style></noscript>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23272016'/%3E%3Cpath d='M4 6l12 5 12-5v16l-12 5-12-5ZM16 11v16' fill='none' stroke='%23ffe078' stroke-width='2'/%3E%3C/svg%3E">
@@ -319,6 +354,20 @@ nav button { min-height:40px }
       </div>
       <div id="stick" aria-label="Drag to walk"><span></span></div>
       <div class="actions">
+        <div class="glass" id="player" role="group" aria-label="Library music">
+          <button type="button" id="music" aria-label="Play music" title="Play Clover &amp; Paper">
+            <svg class="note" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 17V5l12-2v12M9 9l12-2"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="18" cy="15.5" rx="3" ry="2.5"/></svg>
+            <span class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <span id="musicLabel">Music</span>
+          </button>
+          <button type="button" id="levels" aria-label="Music volume" title="Music volume" aria-controls="mixer" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="sound" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/><path class="silent" d="M16 10l5 5m0-5-5 5"/></svg>
+          </button>
+          <div class="glass" id="mixer" hidden>
+            <label for="volume">Clover &amp; Paper <span id="percent"></span></label>
+            <input id="volume" type="range" min="0" max="100" value="60" aria-label="Music volume">
+          </div>
+        </div>
         <button class="round glass" id="reset" title="Reset view (R)" aria-label="Reset view"><svg><use href="#center"/></svg></button>
         <button class="round glass" id="full" title="Full screen (F)" aria-label="Full screen"><svg><use href="#expand"/></svg></button>
       </div>
@@ -5741,6 +5790,100 @@ const Walk = (() => {
   $('find').onclick=()=>browse();
   $('shelf').onclick=()=>browse(level);
   $('add').onclick=$('newBook').onclick=()=>edit();
+  // Decode the loop once, only after a gesture. A gain node lets the slider
+  // work on touch devices where the hardware owns the media element volume.
+  function setupMusic() {
+    const player=$('player'), play=$('music'), levels=$('levels');
+    const mixer=$('mixer'), volume=$('volume'), key='atrium.music.volume.v1';
+    let context, gain, source, loading=false;
+
+    function showMixer(show) {
+      mixer.hidden=!show;
+      levels.setAttribute('aria-expanded',String(show));
+    }
+    function setVolume() {
+      const n=volume.valueAsNumber;
+      $('percent').textContent=n+'%';
+      volume.setAttribute('aria-valuetext',n+' percent');
+      levels.toggleAttribute('data-muted',n===0);
+      if(gain) gain.gain.setTargetAtTime(n/100,context.currentTime,.015);
+    }
+    try {
+      const value=localStorage.getItem(key);
+      if(value!==null && Number.isFinite(Number(value))) volume.value=value;
+    } catch {}
+    setVolume();
+    volume.oninput=setVolume;
+    volume.onchange=()=>{try {localStorage.setItem(key,volume.value)} catch {}};
+    volume.onkeydown=e=>e.stopPropagation();
+    levels.onclick=()=>{
+      showMixer(mixer.hidden);
+      if(!mixer.hidden) volume.focus({preventScroll:true});
+    };
+    document.addEventListener('pointerdown',e=>{
+      if(!player.contains(e.target)) showMixer(false);
+    });
+    player.addEventListener('focusout',e=>{
+      if(!player.contains(e.relatedTarget)) showMixer(false);
+    });
+    player.addEventListener('keydown',e=>{
+      if(e.key==='Escape' && !mixer.hidden) {
+        showMixer(false);
+        levels.focus();
+      }
+    },true);
+
+    function update() {
+      const playing=!!source && context.state==='running';
+      player.toggleAttribute('data-playing',playing);
+      $('musicLabel').textContent=loading?'Loading…':playing?'Pause':'Music';
+      play.disabled=loading;
+      play.setAttribute('aria-label',loading?'Loading music':playing?'Pause music':'Play music');
+      play.title=(playing?'Pause':'Play')+' Clover & Paper';
+    }
+    play.onclick=async()=>{
+      try {
+        if(!context) {
+          context=new AudioContext();
+          gain=context.createGain();
+          gain.gain.value=volume.valueAsNumber/100;
+          gain.connect(context.destination);
+          context.onstatechange=update;
+        }
+        if(source && context.state==='running') {
+          await context.suspend();
+        } else {
+          // Resume inside the tap, before any network request, for mobile Safari.
+          const ready=context.resume();
+          loading=!source;
+          update();
+          await ready;
+          if(!source) {
+            const response=await fetch('./clover-and-paper.mp3');
+            if(!response.ok) throw new Error('Music unavailable');
+            const buffer=await context.decodeAudioData(await response.arrayBuffer());
+            const loop=context.createBufferSource();
+            loop.buffer=buffer;
+            loop.loop=true;
+            loop.connect(gain);
+            loop.start();
+            source=loop;
+          }
+          if(document.hidden) await context.suspend();
+          if(volume.valueAsNumber===0) showMixer(true);
+        }
+      } catch {
+        notify('Could not play music. Tap Music to try again.');
+      } finally {
+        loading=false;
+        update();
+      }
+    };
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden && context?.state==='running') context.suspend();
+    });
+  }
+  setupMusic();
   $('reset').onclick=()=>visit(level);
   $('full').hidden=!document.fullscreenEnabled;
   $('full').onclick=async()=>{
