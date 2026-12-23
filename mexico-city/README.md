@@ -7,9 +7,10 @@ directions on foot and by Metro between the landmarks.
 Serve the folder with any static server, such as `python3 -m http.server`. There is no build step.
 
 - `src/worker.js` turns map data into voxel tiles, in web workers
-- `src/landmarks.js` holds the hand-built landmarks
+- `src/voxel-kit.js` is the toolkit for hand-built models, and `src/landmarks.js` holds the landmarks
 - `src/main.js` renders, streams tiles and moves the camera
 - `src/life.js`, `src/sound.js` add traffic, people and synthesised sound
+- `src/people.js` adds people to talk to, when another page embeds the city and supplies them
 - `src/route.js` finds routes; `node tools/check-routes.js` tests it
 - `tools/` rebuilds `data/` from OpenStreetMap extracts
 

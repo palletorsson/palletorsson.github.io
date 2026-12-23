@@ -1,13 +1,13 @@
 /* Works out which gaps in the map are real city blocks (so the generator may fill them with
    invented buildings) and which are medians, verges and yards. Appends the result to city-data.js.
-   usage: node tools/build-mask.js [region id] */
+   usage: node tools/build-mask.js [region id | --city paris] */
 const fs = require('fs'), path = require('path');
-const id = process.argv[2], base = path.join(__dirname, '../data/city-data.js'), file = id ? path.join(__dirname, `../data/${id}-data.js`) : base;
+const city = process.argv[2] === '--city' ? process.argv[3] : '', id = city ? '' : process.argv[2], base = path.join(__dirname, city ? `../${city}/data/${city}-data.js` : '../data/city-data.js'), file = id ? path.join(__dirname, `../data/${id}-data.js`) : base;
 let src = fs.readFileSync(file, 'utf8').replace(/\nwindow\.CITY\.mask=.*\n/, '\n').replace(/\n\(window\.CITY\.masks.*\n/, '\n');
 globalThis.window = {}; if (id) (0, eval)(fs.readFileSync(base, 'utf8')); (0, eval)(src);
 globalThis.postMessage = () => {};
-require('../src/landmarks.js')(); require('../src/worker.js')();
-const I = globalThis.cityInternals; I.decode(window.CITY); const reg = id && window.CITY.regions.find(g => g.id === id);
+require('../src/voxel-kit.js')(); require(city ? `../${city}/landmarks.js` : '../src/landmarks.js')(); require('../src/worker.js')();
+const I = globalThis.cityInternals; I.decode(window.CITY); const reg = id ? window.CITY.regions.find(g => g.id === id) : window.CITY.base;
 let X0 = -6900, Z0 = -1700, W = 2080, H = 1220; const s = 4; // cells of 4 m
 if (reg) { // bounding box of the turned rectangle
   const c = Math.cos(reg.rot * Math.PI / 180), q = Math.sin(reg.rot * Math.PI / 180), P = []; for (const e of reg.e) for (const n of reg.n) P.push([reg.wx + e * c - n * q, reg.wz - e * q - n * c]);

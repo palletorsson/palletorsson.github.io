@@ -1,11 +1,11 @@
 /* The metro-line station picker, captions, directions, clock and controls. */
 (function () {
   'use strict';
-  const C = window.CDMX; if (!C.scene) return; const { $, clamp } = C, S = C.state;
+  const C = window.CDMX; if (!C.scene) return; const { $, clamp } = C, S = C.state, CC = window.CITYCONF || {};
   // icon: strokes on a 24 grid.  at: orbit target.  o: yaw, pitch, distance.  w: where you stand, and what you look at
   // l: which line of stops it belongs to
-  const LINES = [{ n: 'Centro and Reforma', c: '#e0257c' }, { n: 'Coyoacán', c: '#2468c8' }];
-  const ST = [
+  const LINES = CC.lines || [{ n: 'Centro and Reforma', c: '#e0257c' }, { n: 'Coyoacán', c: '#2468c8' }];
+  const ST = CC.stops || [
     { id: 'zocalo', n: 'Zócalo', t: 'Plaza de la Constitución', f: 'The ceremonial centre of Tenochtitlan lay here before it was a plaza. Soldiers raise and lower the giant flag every day.', at: [10, 14, -20], o: [.5, .42, 330], w: [22, 46, -12, 26, -160], i: 'M5 21h14M12 21V3M12 4h8l-2 2.5L20 9h-8' },
     { id: 'catedral', n: 'Catedral', t: 'Catedral Metropolitana', f: 'Built in stages between 1573 and 1813, often with stones from the Mexica temples it replaced. It has been sinking unevenly ever since.', at: [0, 22, -190], o: [.42, .3, 190], w: [-6, -84, -22, 32, -150], i: 'M4 21V9l2.5-3L9 9v12M15 21V9l2.5-3L20 9v12M9 13l3-3 3 3M9 21h6M12 7v3' },
     { id: 'templo', n: 'Templo Mayor', t: 'Templo Mayor', f: 'The main temple of the Mexica, with twin shrines to Tláloc and Huitzilopochtli. Full excavation began in 1978, after electricity workers struck the Coyolxauhqui stone.', at: [160, 4, -284], o: [-1.1, .5, 150], w: [96, -252, 170, 6, -288], i: 'M3 21h18M5 21v-4h14v4M7.5 17v-4h9v4M10 13V9h4v4M12 13v8' },
@@ -31,20 +31,23 @@
     { id: 'mcoyo', l: 1, n: 'Metro Coyoacán', t: 'Metro Coyoacán, Line 3', f: 'The closest Metro station to the Casa Azul. Line 3 runs north to the centre and south to the university city of UNAM.', at: [-2508, 3, 8059], o: [.7, .6, 130], w: [-2502, 8070, -2508, 3, 8059], i: 'M6 17V6a2 2 0 012-2h8a2 2 0 012 2v11zM6 11h12M9 14h.500M14.500 14h.500M8 17l-2 4M16 17l2 4M12 4v7' },
     { id: 'mviv', l: 1, n: 'Metro Viveros', t: 'Metro Viveros, Line 3', f: 'One stop south of Coyoacán, at the edge of the Viveros park, with a leafy walk to the main gardens along Francisco Sosa.', at: [-3209, 3, 8781], o: [.7, .6, 130], w: [-3202, 8792, -3209, 3, 8781], i: 'M6 17V6a2 2 0 012-2h8a2 2 0 012 2v11zM6 11h12M9 14h.500M14.500 14h.500M8 17l-2 4M16 17l2 4M12 4v7' }
   ];
+  const X = window.CITYEXTRA; if (X) { const n = LINES.length; LINES.push(...X.lines); ST.push(...X.stops.map(s => ({ ...s, l: n + (s.l || 0) }))); } // places a private copy adds
+  const SECOND = X && X.second || CC.second || 'casaazul';
   ST.forEach(s => { s.l = s.l || 0; });
   const line = $('line'), tabs = $('lines'); let on = -1;
-  tabs.innerHTML = LINES.map((l, i) => `<button id="line-${i}" type="button" data-l="${i}" style="--lc:${l.c}">${l.n}</button>`).join('');
-  function showLine(l) { if (l === on) return; on = l; $('bar2').style.setProperty('--lc', LINES[l].c); [...tabs.children].forEach((b, k) => b.setAttribute('aria-pressed', k === l)); line.innerHTML = ST.map((s, i) => s.l !== l ? '' : `<button id="st-${s.id}" type="button" data-i="${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${s.i}"/></svg><span>${s.n}</span></button>`).join(''); line.scrollLeft = 0; }
+  const FIRST = X ? LINES.length - X.lines.length : 0; /* a private copy shows its own places first */
+  tabs.innerHTML = LINES.map((l, i) => `<button id="line-${i}" type="button" data-l="${i}" style="--lc:${l.c}">${l.n}</button>`).map((b, i, a) => a[(i + FIRST) % a.length]).join('');
+  function showLine(l) { if (l === on) return; on = l; $('bar2').style.setProperty('--lc', LINES[l].c); [...tabs.children].forEach(b => { const me = +b.dataset.l === l; b.setAttribute('aria-pressed', me); if (me) tabs.scrollLeft = b.offsetLeft - 14; }); line.innerHTML = ST.map((s, i) => s.l !== l ? '' : `<button id="st-${s.id}" type="button" data-i="${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${s.i}"/></svg><span>${s.n}</span></button>`).join(''); line.scrollLeft = 0; }
   tabs.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; stopTour(); start(); const l = +b.dataset.l; showLine(l); visit(ST.findIndex(s => s.l === l), S.mode === 'walk' ? 'walk' : 'orbit'); });
   let cur = 0, tour = 0, shown = '', started = 0;
   const deg = (w) => { const dx = w[2] - w[0], dz = w[4] - w[1], y = w[3] - 1.7; return [Math.atan2(dx, -dz), Math.atan2(y, Math.hypot(dx, dz))]; };
-  function caption(i) { const s = ST[i]; if (shown === s.id) return; shown = s.id; $('cap').hidden = false; $('cap-t').textContent = s.t; $('cap-f').textContent = s.f; cur = i; showLine(s.l); [...line.children].forEach(b => b.setAttribute('aria-current', +b.dataset.i === i ? 'true' : 'false')); const b = $('st-' + s.id); line.scrollTo({ left: b.offsetLeft - line.clientWidth / 2 + b.offsetWidth / 2, behavior: C.still ? 'auto' : 'smooth' }); }
+  function caption(i) { const s = ST[i]; if (shown === s.id) return; shown = s.id; for (const f of C.onPlace || []) f(s); $('cap').hidden = false; $('cap-t').textContent = s.t; $('cap-f').textContent = s.f; cur = i; showLine(s.l); [...line.children].forEach(b => b.setAttribute('aria-current', +b.dataset.i === i ? 'true' : 'false')); const b = $('st-' + s.id); line.scrollTo({ left: b.offsetLeft - line.clientWidth / 2 + b.offsetWidth / 2, behavior: C.still ? 'auto' : 'smooth' }); }
   function visit(i, mode, dur) {
     const s = ST[i]; if (C.riding()) endRide(); caption(i); try { history.replaceState(null, '', '#' + s.id); } catch (_) { }
     if (mode === 'walk') C.go('walk', q => { const [y, p] = deg(s.w); q.x = s.w[0]; q.z = s.w[1]; q.y = s.id === 'castillo' ? 46.5 : 0; q.yaw = y; q.pitch = clamp(p, -.2, .42); }, dur);
     else C.go('orbit', q => { Object.assign(q.o, { x: s.at[0], y: s.at[1], z: s.at[2], yaw: s.o[0], pitch: s.o[1], dist: s.o[2] * (innerWidth < innerHeight ? 1.45 : 1) }); q.auto = !C.still; }, dur);
   }
-  C.visit = visit; C.ST = ST;
+  C.visit = visit; C.ST = ST; C.begin = () => { start(); started = 2; };
   line.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; stopTour(); start(); visit(+b.dataset.i, S.mode === 'walk' ? 'walk' : 'orbit'); });
   // nearest landmark while walking or flying
   setInterval(() => { if (S.mode === 'orbit' || S.mode === 'ride' || S.swoop || !started) return; let b = -1, bd = 1e9; ST.forEach((s, i) => { const d = Math.min(Math.hypot(S.x - s.at[0], S.z - s.at[2]), Math.hypot(S.x - s.w[0], S.z - s.w[1])); if (d < bd) { bd = d; b = i; } }); if (bd < 150) caption(b); }, 500);
@@ -74,11 +77,11 @@
   const go = $('go'), from = $('from'), to = $('to'), out = $('steps'), opts = LINES.map((l, k) => `<optgroup label="${l.n}">${ST.map((s, i) => s.l === k ? `<option value="${i}">${s.n}</option>` : '').join('')}</optgroup>`).join('');
   from.innerHTML = to.innerHTML = opts; let route = null;
   const time = m => { m = m > 25 ? Math.round(m / 5) * 5 : Math.round(m); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ' ' + m % 60 + ' min' : ''}`; }, km = m => m < 950 ? Math.round(m / 50) * 50 + ' m' : (m / 1000).toFixed(1) + ' km', dark = c => { const n = parseInt(c.slice(1), 16); return (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11 > 150; }, esc = t => t.replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
-  const lname = l => l === 'TL' ? 'Light rail' : 'Line ' + l;
-  const step = l => l.k === 'walk' ? ['<i class="wk"></i>', `Walk to ${esc(l.to)}`, `${km(l.m)}${l.via.length ? ', along ' + esc(l.via.join(' and ')) : ''}`, l.min] : [`<i style="background:${l.c};color:${dark(l.c) ? '#1a1216' : '#fff'}">${l.line}</i>`, `${l.change ? 'Change to ' + lname(l.line) : lname(l.line)} towards ${esc(l.toward)}`, `${l.stops} stop${l.stops > 1 ? 's' : ''}, get off at ${esc(l.to)}`, l.min];
+  const lname = CC.lineName || (l => l === 'TL' ? 'Light rail' : 'Line ' + l);
+  const step = l => l.k === 'walk' ? ['<i class="wk"></i>', `Walk to ${esc(l.to)}`, `${km(l.m)}${l.via.length ? ', along ' + esc(l.via.join(' and ')) : ''}`, l.min] : [`<i style="background:${l.c};color:${dark(l.c) ? '#1a1216' : '#fff'}">${l.line.replace('RER ', '')}</i>`, `${l.change ? 'Change to ' + lname(l.line) : lname(l.line)} towards ${esc(l.toward)}`, `${l.stops} stop${l.stops > 1 ? 's' : ''}, get off at ${esc(l.to)}`, l.min];
   const li = (l, k) => { const [a, b, c, m] = step(l); return `<li id="leg-${k}">${a}<span><b>${b}</b><small>${c}</small></span><em>${time(m)}</em></li>`; };
   function plan() { const a = ST[from.value], b = ST[to.value]; route = C.findRoute(ST, a, b); if (!route) { C.clearRoute(); $('total').textContent = a === b ? 'Pick two different places.' : 'No route found between these two.'; out.innerHTML = ''; $('ride').hidden = $('foot').hidden = true; return; } $('total').textContent = `About ${time(route.min)}`; out.innerHTML = route.legs.map(li).join(''); $('ride').hidden = $('foot').hidden = false; C.showRoute(route); }
-  function openGo() { stopTour(); start(); if (C.riding()) endRide(); if (S.mode === 'ride') C.go('orbit'); if (!route) { from.value = cur; to.value = ST[cur].l ? 0 : ST.findIndex(s => s.id === 'casaazul'); plan(); } else C.showRoute(route); go.hidden = false; document.body.classList.add('going'); if (document.pointerLockElement) document.exitPointerLock(); from.focus({ preventScroll: true }); }
+  function openGo() { stopTour(); start(); if (C.riding()) endRide(); if (S.mode === 'ride') C.go('orbit'); if (!route) { from.value = cur; to.value = ST[cur].to ? ST.findIndex(s => s.id === ST[cur].to) : ST[cur].l ? 0 : ST.findIndex(s => s.id === SECOND); plan(); } else C.showRoute(route); go.hidden = false; document.body.classList.add('going'); if (document.pointerLockElement) document.exitPointerLock(); from.focus({ preventScroll: true }); }
   function closeGo() { go.hidden = true; document.body.classList.remove('going'); }
   $('dir').addEventListener('click', () => go.hidden ? openGo() : closeGo()); $('goclose').addEventListener('click', () => { closeGo(); C.clearRoute(); $('dir').focus(); }); from.addEventListener('change', plan); to.addEventListener('change', plan); $('swap').addEventListener('click', () => { const v = from.value; from.value = to.value; to.value = v; plan(); });
   const leg = i => { const [a, b, c, m] = step(route.legs[i]); $('leg').hidden = false; $('legtext').innerHTML = `${a}<span><b>${b}</b><small>${c}, ${time(m)}</small></span>`; };
@@ -90,14 +93,14 @@
   // opening
   function start() { if (started) return; started = 1; document.body.classList.add('in'); C.U.uGrow.value = 1e6; }
   $('walk').addEventListener('click', () => { start(); started = 2; if (snd.getAttribute('aria-pressed') !== 'true') snd.click(); visit(0, 'walk', 4.4); $('view').focus(); });
-  $('coyo').addEventListener('click', () => { start(); started = 2; showMode('orbit'); visit(ST.findIndex(s => s.id === 'casaazul'), 'orbit', 4.4); $('view').focus(); });
-  $('look').addEventListener('click', () => { start(); showMode('orbit'); visit(0, 'orbit', 3); $('view').focus(); });
-  Object.assign(S.o, { x: -260, y: 40, z: -110, yaw: 1.16, pitch: .27, dist: innerWidth < innerHeight ? 860 : 640 });
-  showLine(0); const atHash = () => ST.findIndex(s => '#' + s.id === location.hash); addEventListener('hashchange', () => { const i = atHash(); if (i >= 0 && i !== cur) { start(); visit(i, S.mode === 'walk' ? 'walk' : 'orbit'); } });
+  $('coyo').addEventListener('click', () => { start(); started = 2; showMode('orbit'); visit(ST.findIndex(s => s.id === SECOND), 'orbit', 4.4); $('view').focus(); });
+  $('look').addEventListener('click', () => { start(); showMode('orbit'); visit(ST.findIndex(s => s.l === FIRST), 'orbit', 3); $('view').focus(); });
+  Object.assign(S.o, X && X.opening || CC.opening || { x: -260, y: 40, z: -110, yaw: 1.16, pitch: .27, dist: innerWidth < innerHeight ? 860 : 640 });
+  showLine(FIRST); const atHash = () => ST.findIndex(s => '#' + s.id === location.hash); addEventListener('hashchange', () => { const i = atHash(); if (i >= 0 && i !== cur) { start(); visit(i, S.mode === 'walk' ? 'walk' : 'orbit'); } });
   document.body.dataset.mode = 'orbit'; C.U.uGrow.value = C.still ? 1e6 : 900; let g0 = 0;
   C.start(); let t0 = 0;
   const NEED = 46; C.frame.push(dt => {
-    if (!C.ready) { const p = Math.min(1, ((C.built || 0) + (C.lmDone || 0)) / (NEED + C.LM.length)); $('bar').style.width = (p * 100).toFixed(0) + '%'; $('loadtext').textContent = `Laying ${(C.quads() / 1000 | 0).toLocaleString('en')} thousand faces`; if (p >= 1) { C.ready = true; $('load').hidden = true; $('enter').hidden = false; const i = atHash(); if (i > 0) { start(); showMode('orbit'); visit(i, 'orbit', 4); } } }
+    if (!C.ready) { const p = Math.min(1, ((C.built || 0) + (C.lmDone || 0)) / (NEED + C.LM.length)); $('bar').style.width = (p * 100).toFixed(0) + '%'; $('loadtext').textContent = `Laying ${(C.quads() / 1000 | 0).toLocaleString('en')} thousand faces`; if (p >= 1) { C.ready = true; $('load').hidden = true; $('enter').hidden = false; const i = atHash(); if (i >= 0) { start(); showMode('orbit'); visit(i, 'orbit', 4); } } }
     else if (C.U.uGrow.value < 1e5) { if (!g0) g0 = performance.now(); const k = (performance.now() - g0) / 2600; C.U.uGrow.value = k >= 1 ? 1e6 : 900 + 9000 * k * k; }
   });
 })();

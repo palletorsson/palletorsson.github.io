@@ -8,6 +8,8 @@
 function CityWorker() {
   'use strict';
   const G = globalThis, N = 128;
+  // A city's own rules, set by its landmarks.js. Empty means Mexico City, which the defaults below describe.
+  const SET = G.SETUP || {}, MX = !G.SETUP;
 
   // ---------------------------------------------------------------- palette
   const T = G.T = { MATTE: 0, GLASS: 1, LAMP: 2, LEAF: 3, WATER: 4, METAL: 5, CURTAIN: 6, GROUND: 7, STONE: 8, UPLIT: 9 };
@@ -108,12 +110,12 @@ function CityWorker() {
     const un = p => { const o = new Float32Array(p.length); let x = 0, z = 0; for (let i = 0; i < p.length; i += 2) { x += p[i]; z += p[i + 1]; o[i] = x / q; o[i + 1] = z / q; } return o; };
     const bb = p => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i = 0; i < p.length; i += 2) { a = Math.min(a, p[i]); c = Math.max(c, p[i]); b = Math.min(b, p[i + 1]); d = Math.max(d, p[i + 1]); } return [a, b, c, d]; };
     MASKS = [D.mask, ...(D.masks || [])].filter(Boolean).map(m => ({ ...m, bits: Uint8Array.from(atob(m.bits), c => c.charCodeAt(0)) }));
-    REGS = [{ rot: D.rot, wx: 0, wz: 0, e: [-6570, 950], n: [-2150, 1465] }, ...(D.regions || [])].map(g => ({ ...g, c: Math.cos(g.rot * Math.PI / 180), s: Math.sin(g.rot * Math.PI / 180) })); TR = D.trees; MT = D.metro;
+    REGS = [D.base || { rot: D.rot, wx: 0, wz: 0, e: [-6570, 950], n: [-2150, 1465] }, ...(D.regions || [])].map(g => ({ ...g, c: Math.cos(g.rot * Math.PI / 180), s: Math.sin(g.rot * Math.PI / 180) })); TR = D.trees; MT = D.metro;
     R = D.roads.map(r => ({ c: r[0], hw: r[1] / 20, lanes: r[2], one: r[3], name: D.names[r[4]], ja: r[5], jb: r[6], p: un(r[7]), len: 0 }));
     const s = [];
     R.forEach((r, ri) => {
       let u = 0;
-      r.ref = /Reforma/.test(r.name); r.mad = /Madero/.test(r.name);
+      r.ref = (SET.grand || /Reforma/).test(r.name); r.mad = MX && /Madero/.test(r.name); r.quay = !!SET.river && /^Quai/.test(r.name);
       for (let i = 0; i + 3 < r.p.length; i += 2) {
         const [x0, z0, x1, z1] = r.p.subarray(i, i + 4), L = Math.hypot(x1 - x0, z1 - z0);
         s.push(x0, z0, x1, z1, u, L, ri); u += L;
@@ -127,16 +129,16 @@ function CityWorker() {
       return { h: b[0], hint: b[1], name: b[2] ? D.bnames[b[2] - 1] : '', rings, box, area: Math.abs(ar / 2), i };
     }).filter(b => {
       const x = (b.box[0] + b.box[2]) / 2, z = (b.box[1] + b.box[3]) / 2;
-      return !CLEAR.some(c => !c.keep && G.inClear(c, x, z));
+      return !CLEAR.some(c => !c.keep && G.inClear(c, x, z) && (MX || (b.box[2] - b.box[0]) * (b.box[3] - b.box[1]) < 1.8 * (c.x1 - c.x0) * (c.z1 - c.z0)));
     });
-    A = D.areas.map(a => { const p = un(a[1]); return { k: a[0], p, box: bb(p) }; });
+    A = D.areas.map(a => { const p = un(a[1]); return { k: a[0], rings: [p, ...a.slice(2).map(un)], box: bb(p) }; });
   }
   // inside one of the downloaded map rectangles? (each neighbourhood is turned to suit its own streets)
   const inMap = (x, z) => {
     for (const g of REGS) { const u = x - g.wx, w = z - g.wz, e = u * g.c - w * g.s, n = -u * g.s - w * g.c; if (e > g.e[0] && e < g.e[1] && n > g.n[0] && n < g.n[1]) return true; }
     return false;
   };
-  const isCentro = (x, z) => x > -850 && z < 3000, isCoyo = z => z > 6500;
+  const isCentro = (x, z) => MX && x > -850 && z < 3000, isCoyo = z => MX && z > 6500;
   const PLAZA = G.PLAZA || [0, 0];       // the middle of Coyoacan's two gardens
   const REF = [-1700, -150, -2147, 215, -2659, 544, -3496, 1118, -3879, 1381, -4250, 1600, -6600, 1640];
   const dRef = (x, z) => {
@@ -150,6 +152,7 @@ function CityWorker() {
   };
   const HX = -4879, HZ = 2043;           // Cerro de Chapultepec
   const hill = G.hill = (x, z) => {
+    if (!MX) return 0;
     const d = Math.hypot((x - HX) / 1.3, z - HZ);
     if (d > 150) return 0;
     const w = d > 58 ? 5 * Math.sin(x * .07) * Math.cos(z * .09) : 0;
@@ -165,7 +168,7 @@ function CityWorker() {
   const GLASSY = [0x5f86a0, 0x6d97a8, 0x4d6f86, 0x7fa3a6, 0x55707a, 0x8aa9b8, 0x3f5d74];
   const SHUT = [0x8b9095, 0x7d8388, 0x3c6e9b, 0x9b3b35, 0x4e7a56, 0x5b3a27, 0x6b4630, 0xa79d8f];
   const SIGN = [0xd6246e, 0xe8a91d, 0x1f6fb2, 0xc5322d, 0xf0ebe0, 0x2d8a5b, 0xe86a1c, 0x5b2f86];
-  const IRON = col(0x47433f), INSIDE = col(0x2a333c, T.GLASS), BRICK = col(0xa8654b, T.GROUND);
+  const IRON = col(0x47433f), INSIDE = col(0x2a333c, T.GLASS), BRICK = col(0xa8654b, T.GROUND), POT = col(0xc2683f, T.GROUND);
   const NAMED = {
     'Torre Mayor': { st: 2, h: 225, g: 0x5c8f86, wall: 0x9aa39c }, 'Torre BBVA': { st: 2, h: 235, g: 0x6d5a78, wall: 0x8b6f86, lat: 1 },
     'Torre Reforma': { st: 2, h: 246, g: 0x5d7480, wall: 0xb5b0a6, fin: 1 }, 'Chapultepec Uno': { st: 2, h: 241, g: 0x4f86ad, wall: 0x87a9bd },
@@ -175,6 +178,7 @@ function CityWorker() {
     'Banco de México': { st: 0, h: 27, wall: 0xb9ad9a }, 'Nacional Monte de Piedad': { st: 0, h: 21, wall: 0x8b5448 }, 'Gran Hotel de la Ciudad de México': { st: 0, h: 27, wall: 0xe3d8c4 },
     'Casa de Cortés': { st: 0, h: 8, wall: 0xd39a34 }, 'Mercado de Coyoacán': { st: 4, h: 8, wall: 0xe8dcc0 }, 'Museo Casa de León Trotsky': { st: 0, h: 9, wall: 0x9d4636 }, 'Museo Nacional de Culturas Populares': { st: 0, h: 9, wall: 0xc9582e }
   };
+  Object.assign(NAMED, SET.named);
   const cache = new Map();
   function info(id) {
     let I = cache.get(id); if (I) return I;
@@ -206,6 +210,7 @@ function CityWorker() {
     else if (centro) { st = r(4) < .84 ? 0 : 3; wall = pick(CENTRO, r(3)); }
     else if (coyo) { st = r(4) < .74 ? 0 : r(4) < .9 ? 4 : 3; wall = pick(COYO, r(3)); }
     else { const k = r(4); st = k < .45 ? 0 : k < .62 ? 1 : k < .8 ? 3 : 4; wall = pick(k < .8 ? MIXED : POOR, r(3)); }
+    const own = SET.style && SET.style({ x, z, area, hint, name, row, h, r, given: id < 0x20000000 ? B[id - 1].h : 0, pick }); if (own) { h = own.h; st = own.st; wall = own.wall; if (own.g) g = own.g; }
     if (nm) { st = nm.st; h = nm.h; if (nm.wall) wall = nm.wall; if (nm.g) g = nm.g; }
     if (st === 6) wall = 0xdfe6ea; if (st === 7) wall = 0xe3d3ae;
     trim = st === 0 && wall < 0x900000 ? 0xcdbfa6 : mix(wall, 0xffffff, .38);
@@ -214,10 +219,10 @@ function CityWorker() {
     const uplit = st >= 5 ? T.UPLIT : st === 0 && centro ? T.STONE : T.MATTE;
     I = {
       h, st, name, centro, nm, seed: r(8) * 1e6 | 0, wall: col(jit, uplit), wall2: col(mix(jit, 0x000000, .12), uplit), trim: col(trim, uplit), top: col(trim, T.GROUND), side: col(mix(jit, 0xa79f95, .45), T.GROUND),
-      plinth: col(mix(jit, 0x3a3532, .45), uplit), roof: col(pick(ROOF, r(9))), glass: col(g, T.CURTAIN), glass2: col(mix(g, 0x10202c, .28), T.CURTAIN), slab: col(mix(wall, g, .3)),
+      plinth: col(mix(jit, 0x3a3532, .45), uplit), roof: col(own && own.roof || pick(ROOF, r(9))), front: own && own.front ? col(own.front) : 0, slope: st === 8 ? col(mix(own && own.roof || 0x8d979e, 0x39434c, .22)) : 0, glass: col(g, T.CURTAIN), glass2: col(mix(g, 0x10202c, .28), T.CURTAIN), slab: col(mix(wall, g, .3)),
       flat: col(jit), win: col(mix(0x36434e, wall, .12), T.GLASS), far: col(mix(wall, 0x46525c, .34)), farg: col(mix(g, wall, .22), T.CURTAIN),
-      gf: st === 0 || st >= 5 ? 5 : 4, fl: 4, p: st === 0 ? 3.6 + r(10) * 1.6 : st === 3 ? 3 : 5, ww: r(11) < .3 ? 2 : 1,
-      balc: st === 0 && r(12) < .5, corn: st === 0 || st >= 5, awn: r(13) < (coyo ? .2 : .45), x, z, shop: r(14) < (coyo ? (Math.hypot(x - PLAZA[0], z - PLAZA[1]) < 330 ? .7 : .08) : .75), merlon: st === 0 && centro && wall < 0x900000 && r(15) < .5
+      gf: st === 0 || st >= 5 ? 5 : 4, fl: st === 8 ? 3 : 4, p: st === 8 ? 2.9 + r(10) * .5 : st === 0 ? 3.6 + r(10) * 1.6 : st === 3 ? 3 : 5, ww: r(11) < .3 ? 2 : 1,
+      balc: st === 0 && r(12) < .5, corn: st === 0 || st >= 5 && st < 8, awn: r(13) < (coyo ? .2 : .45), x, z, shop: !(own && own.shop === false) && r(14) < (coyo ? (Math.hypot(x - PLAZA[0], z - PLAZA[1]) < 330 ? .7 : .08) : .75), merlon: st === 0 && centro && wall < 0x900000 && r(15) < .5
     };
     cache.set(id, I); return I;
   }
@@ -231,15 +236,20 @@ function CityWorker() {
       if (I.nm && I.nm.fin && (u < L * .24 || u > L * .76)) return y % 22 < 1 ? I.glass2 : I.wall;
       return y % 4 === 0 ? I.slab : (u | 0) % 6 === 0 ? I.glass2 : I.glass;
     }
-    if (y >= h - 1) return I.trim;
+    if (y >= (st === 8 ? h - 5 : h - 1)) return I.trim;
     const n = Math.max(1, Math.round(L / I.p)), pp = L / n, k = Math.min(n - 1, u / pp | 0), c = Math.abs(u - (k + .5) * pp);
     if (y < I.gf) {
+      if (I.front && L > 3 && y > 0) { if (y === I.gf - 1) return c < pp / 2 - .4 && I.awn ? I.front : I.trim; if (c > pp / 2 - .5) return I.front; return y === 3 ? I.front : 0; }
       if (y === I.gf - 1) return I.shop && c < pp / 2 - .4 && rnd(I.seed, k, 3) < .7 ? col(pick(SIGN, rnd(I.seed, k, 4))) : I.trim;
       if (L < 3) return I.plinth;
       if (c < Math.min(pp / 2 - .5, 1.6)) return 0;
       return y < 1 ? I.plinth : I.wall;
     }
     const fy = (y - I.gf) % I.fl;
+    if (st === 8) { // Haussmann: tall windows on every floor, iron railings on the second and fifth
+      const f = (y - I.gf) / 3 | 0, w = c < .95; if (fy === 2 || L < 2.2) return fy === 2 && (f === 0 || f === 3) ? I.trim : I.wall;
+      if (fy === 0 && (f === 0 || f === 3) && c < 1.3) return IRON; return w ? (fy === 0 && f % 2 ? I.win : 0) : I.wall;
+    }
     if (st === 1) return fy === 1 || fy === 2 ? (c > pp / 2 - .5 ? I.wall2 : I.win) : I.wall;
     if (st === 3) return fy > 0 && fy < 3 && c < pp / 2 - .5 ? 0 : fy === 0 ? I.wall2 : I.wall;
     if (L < 2.5) return I.wall;
@@ -290,7 +300,7 @@ function CityWorker() {
   function raster(X0, Z0, s, w, noInfill) {
     W = w; alloc(w); const n = w * w, X1 = X0 + w * s, Z1 = Z0 + w * s;
     gk.fill(0, 0, n); sd.fill(99, 0, n); rs.fill(-1, 0, n); pk.fill(0, 0, n); bid.fill(0, 0, n);
-    for (const a of A) if (a.box[0] < X1 && a.box[2] > X0 && a.box[1] < Z1 && a.box[3] > Z0) fillPoly(gk, a.k, [a.p], X0, Z0, s);
+    for (const a of A) if (a.box[0] < X1 && a.box[2] > X0 && a.box[1] < Z1 && a.box[3] > Z0) fillPoly(gk, a.k, a.rings, X0, Z0, s);
     for (let o = 0; o < SG.length; o += 7) {
       const r = R[SG[o + 6]], c = r.c;
       if (s > 4 && c > 5 || s > 2 && c > 7) continue;
@@ -329,7 +339,7 @@ function CityWorker() {
         if (!lots.has(id)) lots.set(id, { x, z, row: 0, fake: 1 });
         bid[q] = id; ru[q] = x + z; continue;
       }
-      if (gk[q] || pk[q] || rs[q] < 0) continue;
+      if (gk[q] || pk[q] || rs[q] < 0 || SET.infill === false) continue;
       const S = rs[q] * 7, ri = SG[S + 6], r = R[ri], sw = SW[r.c];
       if (sd[q] <= sw || sd[q] > 45 || r.c === 0 && sd[q] < 9) continue;
       if (MASKS.length && !maskAt(x, z)) continue;
@@ -358,10 +368,10 @@ function CityWorker() {
     asph: col(0x4b4c50, T.GROUND), asph2: col(0x55565a, T.GROUND), line: col(0xc9c6bd, T.GROUND), yell: col(0xd9a92e, T.GROUND), walk: col(0xaca49a, T.GROUND), curb: col(0xc9c2b7, T.GROUND),
     ped: col(0xb3aba0, T.GROUND), ped2: col(0x8d867d, T.GROUND), pave: col(0x7f7871, T.GROUND), yard: col(0xa0988d, T.GROUND), dirt: col(0x9b8b72, T.GROUND), grass: col(0x6f9446, T.GROUND), grass2: col(0x7ea04f, T.GROUND),
     wood: col(0x5a7238, T.GROUND), wood2: col(0x6b6a42, T.GROUND), pitch: col(0x4f9a55, T.GROUND), court: col(0xb5604a, T.GROUND), water: col(0x3f7f86, T.WATER), path: col(0xc2a48c, T.GROUND),
-    zoc: col(0x9b958d, T.GROUND), zoc2: col(0xaaa39a, T.GROUND), rock: col(0x7d7264, T.STONE), bike: col(0x5b7d63, T.GROUND)
+    zoc: col(0x9b958d, T.GROUND), zoc2: col(0xaaa39a, T.GROUND), rock: col(SET.river ? 0xb8ad97 : 0x7d7264, T.STONE), bike: col(0x5b7d63, T.GROUND)
   };
-  function groundAt(q, x, z, s) {
-    if (gk[q] === 5) return g_.water;
+  function groundAt(q, x, z, s, span) {
+    if (gk[q] === 5 && !span) return g_.water;
     const d = sd[q], a = rs[q];
     if (d <= 0) {
       if (a < 0) return g_.asph2;
@@ -389,7 +399,7 @@ function CityWorker() {
       case 4: return s < 4 && (((x % 12) + 12) % 12 < s || ((z % 12) + 12) % 12 < s) ? g_.zoc2 : g_.zoc;
       case 6: return g_.dirt;
     }
-    return inMap(x, z) && (a < 0 || d > 46) ? g_.grass2 : g_.yard;
+    return MX && inMap(x, z) && (a < 0 || d > 46) ? g_.grass2 : g_.yard;
   }
 
   // ---------------------------------------------------------------- trees
@@ -429,23 +439,39 @@ function CityWorker() {
     const nearHill = Math.hypot(ox + 64 * s - HX, oz + 64 * s - HZ) < 150 * 1.3 + 95 * s;
     let mh = 26;
     for (let q = 0; q < w * w; q++) if (bid[q]) { const h = info(bid[q]).h; if (h > mh) mh = h; }
-    const H = Math.ceil((mh + 14 + (nearHill ? 48 : 0)) / s) + 5, L2 = w * w;
+    const drop = SET.river && s < 8 ? SET.river / s : 0; // streets stand this far above the river
+    const H = Math.ceil((mh + 14 + (nearHill ? 48 : 0)) / s) + 5 + drop, L2 = w * w;
     if (VB.length < L2 * H) VB = new Uint16Array(L2 * H); else VB.fill(0, 0, L2 * H);
     const V = VB, nb = [1, -1, w, -w];
-    HB.fill(0, 0, L2);
+    HB.fill(drop, 0, L2);
     if (nearHill) for (let j = 0, q = 0; j < w; j++) for (let i = 0; i < w; i++, q++) {
       const t = Math.round(hill(X0 + (i + .5) * s, Z0 + (j + .5) * s) / s); HB[q] = t;
     }
     // columns
     for (let j = 0, q = 0; j < w; j++) for (let i = 0; i < w; i++, q++) {
       const x = X0 + (i + .5) * s, z = Z0 + (j + .5) * s, t = HB[q];
+      if (drop && gk[q] === 5 && !bid[q]) {
+        const deck = sd[q] <= 1.3 || pk[q]; V[q] = g_.water; if (!deck) { HB[q] = 0; continue; }
+        V[drop * L2 + q] = sd[q] > .3 && !pk[q] ? g_.rock : groundAt(q, x, z, s, true); if (s === 1) { // arches between piers
+          const m = Math.abs(((ru[q] + 9) % 19) - 9.5); V[(drop - 1) * L2 + q] = g_.rock; for (let y = 1; y < drop - 1; y++) if (m > 9.5 - 1.6 - (y - 1) * 1.5 && !(pk[q] && sd[q] > 1.3)) V[y * L2 + q] = g_.rock;
+          if (sd[q] > .3 && !pk[q]) V[(drop + 1) * L2 + q] = g_.rock;
+        } continue;
+      }
       const g = s === 8 && !bid[q] && sd[q] > 0 && gk[q] !== 5 && gk[q] !== 1 && gk[q] !== 2 ? g_.yard : groundAt(q, x, z, s);
       for (let y = 0; y < t; y++) V[y * L2 + q] = g_.rock;
       V[t * L2 + q] = g;
-      const id = bid[q]; if (!id) continue;
+      const id = bid[q]; if (!id) {
+        if (drop && s === 1 && sd[q] > 0 && i > 0 && j > 0 && i < w - 1 && j < w - 1) for (const o of nb) if (gk[q + o] === 5 && sd[q + o] > 1.3 && !pk[q + o] && !bid[q + o]) { V[(t + 1) * L2 + q] = g_.rock; break; } // quay wall
+        continue;
+      }
       const I = info(id), h = Math.max(1, Math.round(I.h / s)), edge = i > 0 && j > 0 && i < w - 1 && j < w - 1;
       let open = 0, low = 1e9, wall = 0, skew = 0;
       if (edge) for (const o of nb) { const b = bid[q + o]; if (b === id) continue; wall = 1; if (!b) open = o; else { const k = Math.round(info(b).h / s); if (k < low) low = k; } }
+      const man = I.st === 8 && I.h > 11 ? s === 1 ? 4 : s === 2 ? 2 : s === 4 ? 1 : 0 : 0; // depth of the mansard, in cells
+      if (!wall && man) {
+        let ring = false; if (s === 1 && i > 1 && j > 1 && i < w - 2 && j < w - 2) for (const o of nb) if (!bid[q + 2 * o]) { ring = true; break; }
+        const top = ring ? h - 2 : h; for (let y = 1; y < top; y++) V[(t + y) * L2 + q] = y > h - man - 1 ? I.slope : s === 1 ? INSIDE : I.wall; V[(t + top) * L2 + q] = I.roof; continue;
+      }
       if (!wall) {
         const inn = s === 1 ? INSIDE : I.wall, gfm = s === 1 ? (() => { const a = rnd(I.seed, x / 4 | 0, z / 4 | 0); return a < .45 ? INSIDE : col(pick(SHUT, (a - .45) / .55)); })() : inn;
         for (let y = 1; y < h; y++) V[(t + y) * L2 + q] = y < 5 ? gfm : inn;
@@ -458,6 +484,12 @@ function CityWorker() {
         if (lot.fake) { L = 13; u = (((open === 1 || open === -1 ? z : x) % 13) + 13) % 13; }
         else { const S = rs[q] * 7, nx = SG[S + 2] - SG[S], nz = SG[S + 3] - SG[S + 1], alongX = Math.abs(nx) > Math.abs(nz), faceX = open === 1 || open === -1; L = lot.lw; u = faceX !== alongX ? ru[q] % L : (sd[q] % L); skew = Math.min(Math.abs(nx), Math.abs(nz)) / (Math.hypot(nx, nz) || 1); }
       }
+      if (man && open) { // street and courtyard walls stop at the cornice; dormers sit on the slope
+        const e = h - man; for (let y = 1; y <= e; y++) { const c = s === 1 ? wallCell(I, u, L, y - 1) : wallFar(I, u, (y - .5) * s, s); if (c) V[(t + y) * L2 + q] = c; }
+        if (s === 1 && L > 4) { const n = Math.max(1, Math.round(L / I.p)), pp = L / n, k = u / pp | 0; if (Math.abs(u - (k + .5) * pp) < .55) { V[(t + e + 1) * L2 + q] = I.win; V[(t + e + 2) * L2 + q] = I.trim; } }
+        if (s === 1 && I.awn && I.front && L > 4) { const n = Math.max(1, Math.round(L / I.p)), pp = L / n, k = u / pp | 0; if (Math.abs(u - (k + .5) * pp) < pp / 2 - .3) put1(V, (t + 4) * L2 + q + open, I.front); }
+        continue;
+      }
       for (let y = 1; y <= h; y++) {
         let c;
         if (open) c = s === 1 ? wallCell(I, u, L, y - 1) : wallFar(I, u, (y - .5) * s, s);
@@ -466,7 +498,7 @@ function CityWorker() {
         if (c) V[(t + y) * L2 + q] = c;
       }
       if (s === 1) {
-        if (I.st !== 2 && (!I.merlon || (u | 0) & 1)) V[(t + h + 1) * L2 + q] = I.corn ? I.trim : I.wall2;
+        if (I.st !== 2 && I.st !== 8 && (!I.merlon || (u | 0) & 1)) V[(t + h + 1) * L2 + q] = I.corn ? I.trim : I.wall2;
         if (open) { // things that stick out: cornice, balconies, awnings
           const o = q + open, bo = t * L2 + o;
           if (I.corn && L > 3) put1(V, bo + (h) * L2, I.trim);
@@ -488,6 +520,9 @@ function CityWorker() {
         if (i < 3 || j < 3 || i > w - 5 || j > w - 5) continue;
         const q = j * w + i, id = bid[q]; if (!id || bid[q + 2] !== id || bid[q - 1] !== id || bid[q + 2 * w] !== id || bid[q - w] !== id || bid[q + 2 * w + 2] !== id) continue;
         const I = info(id); if (I.st === 5) continue;
+        if (I.st === 8) { // chimney stacks with clay pots
+          const y = HB[q] + Math.round(I.h / s) + 1; if (y + 4 < H) { const n = s === 1 ? 3 : 1; for (let k = 0; k < n; k++) { V[y * L2 + q + k * (r < .3 ? 1 : w)] = I.trim; if (s === 1) { V[(y + 1) * L2 + q + k * (r < .3 ? 1 : w)] = I.trim; V[(y + 2) * L2 + q + k * (r < .3 ? 1 : w)] = POT; } } } continue;
+        }
         const y = HB[q] + Math.round(I.h / s) + 1, bx = (dx, dy, dz, c) => { V[(y + dy) * L2 + q + dz * w + dx] = c; };
         if (I.st === 2) { for (let k = 0; k < 8; k++) if (y + 3 < H) bx(k & 1, k >> 2, k >> 1 & 1, AC); continue; }
         if (r < .3) { if (s === 1) { bx(0, 0, 0, I.side); bx(0, 1, 0, BLK); bx(1, 1, 0, BLK); bx(0, 1, 1, BLK); bx(1, 1, 1, BLK); bx(1, 0, 1, I.side); if (r < .1) { bx(0, 2, 0, TINA); } } else bx(0, 0, 0, BLK); }
@@ -495,7 +530,7 @@ function CityWorker() {
         else if (r < .52) for (let k = 0; k < 4 / s; k++) bx(k & 1, 0, k >> 1, GRN);
         else if (s === 1) { bx(0, 0, 0, AC); bx(1, 0, 0, AC); }
       }
-      for (const b of B) if (b.hint === 1 && b.area > 160 && b.box[0] < X0 + w * s && b.box[2] > X0 && b.box[1] < Z0 + w * s && b.box[3] > Z0) church(V, H, b, X0, Z0, s);
+      for (const b of B) if (b.hint === 1 && b.area > 160 && b.box[0] < X0 + w * s && b.box[2] > X0 && b.box[1] < Z0 + w * s && b.box[3] > Z0) church(V, H, b, X0, Z0, s, drop);
     }
     // trees
     const canopy = (x, z) => {
@@ -514,15 +549,16 @@ function CityWorker() {
         else if (k === 4) { p = .05; kind = kr < .5 ? 0 : 1; }
         else if (rd && rd.ref && sd[q] < 9) { p = .8; kind = kr < .3 ? 0 : kr < .55 ? 1 : kr < .8 ? 2 : 3; }
         else if (wk && sd[q] > .8) { p = isCentro(x, z) ? .05 : isCoyo(z) ? .55 : rd.c < 5 ? .42 : .1; kind = kr < .34 ? 0 : kr < .72 ? 1 : kr < .92 ? 2 : 3; }
+        if (SET.trees) [p, kind] = SET.trees({ k, kr, walk: wk && sd[q] > .8, grand: !!rd && rd.ref, near: sd[q] < 7, quay: !!rd && rd.quay, path: pk[q] === 8, x, z });
         if (s === 4 && k === 2) p *= .8;
         if (r < p) tree(V, H, c[0], c[1], HB[q], kind, rnd(a, b, 45), s);
       }
-      for (let t = 0; t < TR.length; t += 2) if (TR[t] > X0 && TR[t] < X0 + w * s && TR[t + 1] > Z0 && TR[t + 1] < Z0 + w * s) { const c = canopy(TR[t] + .5, TR[t + 1] + .5); if (c) { const r = rnd(TR[t], TR[t + 1], 46); tree(V, H, c[0], c[1], HB[c[2]], r < .4 ? 0 : r < .7 ? 1 : 2, rnd(TR[t], TR[t + 1], 47), s); } }
+      for (let t = 0; t < TR.length; t += 2) if (TR[t] > X0 && TR[t] < X0 + w * s && TR[t + 1] > Z0 && TR[t + 1] < Z0 + w * s) { const c = canopy(TR[t] + .5, TR[t + 1] + .5); if (c) { const r = rnd(TR[t], TR[t + 1], 46); tree(V, H, c[0], c[1], HB[c[2]], !MX ? (r < .68 ? 2 : 1) : r < .4 ? 0 : r < .7 ? 1 : 2, rnd(TR[t], TR[t + 1], 47), s); } }
     }
     const m = G.meshVoxels(V, w, w, H, P, P + N, P, P + N, true, s > 2);
     if (s === 1) {
       const f = m.floor = new Uint8Array(N * N);
-      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const q = (j + P) * w + i + P; let y = 1; while (y < H - 1 && y < 256 && V[y * L2 + q]) y++; f[j * N + i] = y - 1; }
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const q = (j + P) * w + i + P; let y = 1; while (y < H - 1 && y < 256 && V[y * L2 + q]) y++; f[j * N + i] = drop && gk[q] === 5 && !HB[q] ? 255 : Math.max(0, y - 1 - drop); }
       const k = m.surf = new Uint8Array(N * N);  // what footsteps sound like: 0 stone 1 asphalt 2 grass 3 water
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const q = (j + P) * w + i + P, r = rs[q] >= 0 ? R[SG[rs[q] * 7 + 6]].c : 9; k[j * N + i] = gk[q] === 5 ? 3 : sd[q] <= 0 && r < 5 || pk[q] === 7 ? 1 : (gk[q] === 1 || gk[q] === 2) && pk[q] !== 8 && sd[q] > 2 ? 2 : 0; }
       m.props = props(ox, oz, P);
@@ -539,11 +575,14 @@ function CityWorker() {
     }
     return [Math.min(u, L - .01), L, k0];
   }
-  function church(V, H, b, X0, Z0, s) {
+  function church(V, H, b, X0, Z0, s, lift) {
     const I = info(b.i + 1 > 0 ? B.indexOf(b) + 1 : 1), cx = (b.box[0] + b.box[2]) / 2, cz = (b.box[1] + b.box[3]) / 2, w = b.box[2] - b.box[0], d = b.box[3] - b.box[1];
     const r = Math.min(8, Math.min(w, d) * .28), tile = col(pick([0xd9a32e, 0x3f6fae, 0xb5553f, 0xc9c2b6], rnd(b.i, 3)), T.UPLIT), L2 = W * W;
-    const set = (x, y, z, c) => { const i = Math.floor((x - X0) / s), j = Math.floor((z - Z0) / s), k = Math.floor(y / s) + 1; if (i >= 0 && j >= 0 && i < W && j < W && k < H - 1) V[k * L2 + j * W + i] = c; };
+    const set = (x, y, z, c) => { const i = Math.floor((x - X0) / s), j = Math.floor((z - Z0) / s), k = Math.floor(y / s) + 1 + lift; if (i >= 0 && j >= 0 && i < W && j < W && k < H - 1) V[k * L2 + j * W + i] = c; };
     if (r < 2.5) return;
+    if (SET.spires) { // a slate-roofed bell tower instead of a dome
+      const sl = col(0x59646e, T.GROUND), px = b.box[0] + w * (.3 + .4 * rnd(b.i, 4)), pz = b.box[1] + d * (.3 + .4 * rnd(b.i, 5)); for (let y = 0; y < 30; y += s) { const q = y < 13 ? 2.6 : 2.6 * (1 - (y - 13) / 17); for (let z = -3; z <= 3; z += s) for (let x = -3; x <= 3; x += s) if (Math.abs(x) <= q && Math.abs(z) <= q) set(px + x, I.h - 3 + y, pz + z, y < 13 ? (y > 8 && y < 11 && (x === 0 || z === 0) ? INSIDE : I.wall) : sl); } return;
+    }
     for (let y = 0; y < r + 5; y += s) for (let z = -r; z <= r; z += s) for (let x = -r; x <= r; x += s) {
       const q = Math.hypot(x, z), rr = y < 3 ? r : Math.sqrt(Math.max(0, r * r - (y - 3) ** 2));
       if (q <= rr) set(cx + x, I.h + y, cz + z, y < 3 ? I.trim : tile);
@@ -571,8 +610,13 @@ function CityWorker() {
           const an = Math.atan2(dx, dz), hw = r.hw;
           place(26, 12, hw + .9, (k, x, z, q) => { if (sd[q] > .1) o.push(0, x, 0, z, an, 0); }); place(26, 25, -hw - .9, (k, x, z, q) => { if (sd[q] > .1) o.push(0, x, 0, z, an + Math.PI, 0); });
           if (r.c === 4 || r.c === 3) for (const sd1 of [1, -1]) place(6.4, 3, sd1 * (hw - 1), (k, x, z, q) => { const v = u + 0, e = k * 6.4 + 3; if (e > 11 && e < r.len - 11 && rnd(ri, k, 51 + sd1) < .5 && Math.abs(sd[q] + 1) < .9) o.push(1, x, 0, z, sd1 > 0 && r.one ? an : an + (sd1 > 0 ? 0 : r.one ? 0 : Math.PI), rnd(ri, k, 53) * 16777215); });
-          if (r.c >= 4 && ax > -2600) for (const sd1 of [1, -1]) place(5.5, 2, sd1 * (hw + (r.c === 6 ? -.4 : 1.1)), (k, x, z, q) => { if (r.mad) return; const busy = rnd(ri, 60 + sd1) < (isCoyo(az) ? .05 : ax > 380 ? .75 : ax > -850 ? .24 : .1); if (busy && rnd(ri, k, 61 + sd1) < .7 && Math.abs(k * 5.5 - r.len / 2) < r.len / 2 - 9) o.push(2, x, 0, z, an + (sd1 > 0 ? Math.PI / 2 : -Math.PI / 2), rnd(ri, k, 63) * 16777215); });
-          if (isCoyo(az) ? r.c > 4 && Math.hypot(ax - PLAZA[0], az - PLAZA[1]) < 260 && rnd(ri, 70) < .5 : r.c === 6 && ax > -900 || r.c === 5 && ax > -300 && rnd(ri, 70) < .4) place(13, 6, 0, (k, x, z, q) => { if (sd[q] < 0) o.push(3, x, 0, z, an, rnd(ri, k, 71) * 16777215); });
+          if (r.c >= 4 && ax > -2600) for (const sd1 of [1, -1]) place(5.5, 2, sd1 * (hw + (r.c === 6 ? -.4 : 1.1)), (k, x, z, q) => { if (r.mad || !MX) return; const busy = rnd(ri, 60 + sd1) < (isCoyo(az) ? .05 : ax > 380 ? .75 : ax > -850 ? .24 : .1); if (busy && rnd(ri, k, 61 + sd1) < .7 && Math.abs(k * 5.5 - r.len / 2) < r.len / 2 - 9) o.push(2, x, 0, z, an + (sd1 > 0 ? Math.PI / 2 : -Math.PI / 2), rnd(ri, k, 63) * 16777215); });
+          if (!MX) {
+            for (const sd1 of [1, -1]) { if (r.quay) place(3.1, 9, sd1 * (hw + 2.4), (k, x, z, q) => { const e = at(x - dz * sd1 * 5, z + dx * sd1 * 5); if ((gk[e] === 5 || gk[at(x - dz * sd1 * 11, z + dx * sd1 * 11)] === 5) && gk[q] !== 5 && k % 9 < 6) o.push(6, x, 0, z, an + (sd1 > 0 ? Math.PI / 2 : -Math.PI / 2), rnd(ri, k, 91) * 16777215); });
+              if (r.c > 0 && r.c < 7) place(8.5, 4, sd1 * (hw + (r.c > 4 ? -.8 : 1.6)), (k, x, z, q) => { if (gk[q] !== 5 && rnd(ri, k >> 2, 92 + sd1) < (r.c > 4 ? .3 : .13) && Math.abs(k * 8.5 + 4 - r.len / 2) < r.len / 2 - 8) o.push(7, x, 0, z, an + (sd1 > 0 ? Math.PI / 2 : -Math.PI / 2), rnd(ri, k >> 2, 93) * 16777215); }); }
+            if (r.ref) place(150, 60, hw + 1.5, (k, x, z) => o.push(8, x, 0, z, an, 0));
+          }
+          if (!MX) { } else if (isCoyo(az) ? r.c > 4 && Math.hypot(ax - PLAZA[0], az - PLAZA[1]) < 260 && rnd(ri, 70) < .5 : r.c === 6 && ax > -900 || r.c === 5 && ax > -300 && rnd(ri, 70) < .4) place(13, 6, 0, (k, x, z, q) => { if (sd[q] < 0) o.push(3, x, 0, z, an, rnd(ri, k, 71) * 16777215); });
         }
         u += L;
       }
@@ -580,7 +624,7 @@ function CityWorker() {
     for (let i = 0; i < MT.length; i += 2) if (inT(MT[i], MT[i + 1]) && !bid[at(MT[i], MT[i + 1])]) o.push(4, MT[i], 0, MT[i + 1], 0, 0);
     for (let b = Math.floor(oz / 11); b * 11 < oz + N; b++) for (let a = Math.floor(ox / 11); a * 11 < ox + N; a++) {
       const x = (a + rnd(a, b, 81)) * 11, z = (b + rnd(a, b, 82)) * 11; if (!inT(x, z) || !free(x, z)) continue; const q = at(x, z);
-      if (pk[q] !== 8 && (pk[q - 1] === 8 || pk[q + 1] === 8 || pk[q + W] === 8 || pk[q - W] === 8) && gk[q] && !bid[q]) o.push(5, x, HB[q], z, pk[q - 1] === 8 ? Math.PI * 1.5 : pk[q + 1] === 8 ? Math.PI / 2 : pk[q + W] === 8 ? 0 : Math.PI, 0);
+      if (pk[q] !== 8 && (pk[q - 1] === 8 || pk[q + 1] === 8 || pk[q + W] === 8 || pk[q - W] === 8) && gk[q] && !bid[q]) o.push(5, x, HB[q] - (SET.river || 0), z, pk[q - 1] === 8 ? Math.PI * 1.5 : pk[q + 1] === 8 ? Math.PI / 2 : pk[q + W] === 8 ? 0 : Math.PI, 0);
     }
     return new Float32Array(o);
   }

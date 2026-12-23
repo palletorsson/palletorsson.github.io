@@ -59,8 +59,8 @@ body:not(.in) #top,body:not(.in) #map{visibility:hidden}
 .in #hint{opacity:1}.in #hint.off{opacity:0}
 
 #bar2{position:fixed;left:0;right:0;bottom:0;background:var(--panel);padding:0 0 6px}
-#lines{display:flex;gap:6px;padding:8px 14px 0}
-#lines button{min-height:44px;padding:0 16px;border-radius:10px;font-size:15px;background:rgba(255,255,255,.1)}
+#lines{display:flex;gap:6px;padding:8px 14px 0;overflow-x:auto;scrollbar-width:none}#lines::-webkit-scrollbar{display:none}
+#lines button{flex:none;white-space:nowrap;min-height:44px;padding:0 16px;border-radius:10px;font-size:15px;background:rgba(255,255,255,.1)}
 #lines button[aria-pressed=true]{background:var(--lc)}
 #line{display:flex;position:relative;overflow-x:auto;scrollbar-width:none;padding:0 10px;justify-content:safe center}
 #line::-webkit-scrollbar{display:none}
@@ -101,6 +101,12 @@ i.wk{background:radial-gradient(circle,#ff2d8f 0 4px,transparent 5px) 0 0/11.3px
 .riding #leg{bottom:max(22px,env(safe-area-inset-bottom,0px))}
 #stick{position:fixed;width:116px;height:116px;margin:-58px 0 0 -58px;border-radius:50%;background:rgba(38,16,32,.4);pointer-events:none}
 #stick i{position:absolute;inset:34px;border-radius:50%;background:rgba(255,255,255,.75)}
+#people{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#people button{position:absolute;left:0;top:0;pointer-events:auto;display:grid;justify-items:center;gap:3px;min-height:44px;padding:8px 13px;border-radius:12px;background:rgba(42,16,34,.86);line-height:1.15;white-space:nowrap}
+#people b{font-size:15px;font-weight:700}#people small{font-size:13px;opacity:.85}#people i{display:none;font-style:normal;font-weight:700;color:#2a1022;background:#ffd23f;border-radius:8px;padding:7px 12px;margin-top:3px}
+#people .near{z-index:2}#people .near i{display:block}#people button:hover{background:#5a2342}
+.embed #intro h1,.embed #intro p,.embed #enter{display:none}.embed #intro{top:auto;bottom:200px}
+.talking #top,.talking #cap,.talking #map,.talking #bar2,.talking #hint,.talking #credit{display:none}
 .nogl #view,.nogl #load i,.nogl #bar2{display:none}.nogl{background:#5a2342}
 .bare #top,.bare #cap,.bare #map,.bare #bar2,.bare #hint,.bare #credit{display:none}
 
@@ -121,6 +127,7 @@ i.wk{background:radial-gradient(circle,#ff2d8f 0 4px,transparent 5px) 0 0/11.3px
   #total{font-size:26px}
 }
 @media (max-height:560px){#cap p,#map b,#step{display:none}#cap,#map{bottom:162px}#intro{top:70px}#intro h1{font-size:60px}}
+@media (max-width:760px),(max-height:620px){.embed #map,.embed #cap,.embed #hint{display:none}.embed #credit{font-size:13px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -161,11 +168,13 @@ i.wk{background:radial-gradient(circle,#ff2d8f 0 4px,transparent 5px) 0 0/11.3px
 <script src="data/city-data.js"></script>
 <script src="data/coyoacan-data.js"></script>
 <script src="data/metro-data.js"></script>
+<script src="src/voxel-kit.js"></script>
 <script src="src/landmarks.js"></script>
 <script src="src/worker.js"></script>
 <script src="src/main.js"></script>
 <script src="src/life.js"></script>
 <script src="src/route.js"></script>
+<script src="src/people.js"></script>
 <script src="src/sound.js"></script>
 <script src="src/ui.js"></script>
 </body>

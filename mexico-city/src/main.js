@@ -25,9 +25,9 @@
   addEventListener('resize', resize); resize();
 
   // ------------------------------------------------------------------ shared sky, haze and voxel shading
-  const U = C.U = { uTime: { value: 0 }, uNight: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uFog: { value: .000105 }, uGrow: { value: 1e6 } };
+  const U = C.U = { uTime: { value: 0 }, uNight: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uFog: { value: .000105 }, uGrow: { value: 1e6 }, uWin: { value: window.CITYCONF && window.CITYCONF.windows || .9 } };
   const SKY = `
-uniform vec3 uSun,uTop,uHor,uGlow; uniform float uTime,uNight,uFog;
+uniform vec3 uSun,uTop,uHor,uGlow; uniform float uTime,uNight,uFog,uWin;
 vec3 skyCol(vec3 d){ float h=max(d.y,0.); vec3 c=mix(uHor,uTop,1.-exp(-h*5.2)); float s=max(dot(d,uSun),0.); return c+uGlow*(pow(s,5.)*.30+pow(s,40.)*.45); }
 float h13(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }`;
   const HAZE = k => `
@@ -60,7 +60,7 @@ if(T>7&&abs(vN0.y)<.5){ float row=floor(fm.y*2.); vec2 b=vec2(fract(fm.x*.8+mod(
 { vec2 e=min(fract(f2),1.-fract(f2))*vS, w=fwidth(fm)*1.1+.018; float ln=1.-min(smoothstep(0.,w.x,e.x),smoothstep(0.,w.y,e.y)); c*=1.-ln*mid*(T==7?.08:.17); }  // voxel seams
 if(T==0&&vS>1.5&&abs(vN0.y)<.5){ float x=abs(vN0.x)>.5?vW.z:vW.x, w=fwidth(x)+fwidth(vW.y), k=floor(vW.y/4.), q=floor(x/3.7); vec2 p=vec2(x-q*3.7,vW.y-k*4.);
   float g=step(vW.y,4.), wn=step(g>.5?.6:1.05,p.x)*step(p.x,g>.5?3.1:2.7)*step(g>.5?0.:1.,p.y)*step(p.y,3.); wn=mix(wn,g>.5?.42:.24,smoothstep(.5,2.4,w)); float hq=h13(vec3(q,k,floor(vC.r*90.)));
-  c=mix(c,vec3(.035,.05,.07)*(.8+.7*hq),wn*.9); emit+=wn*step(.52,mix(hq,.7,smoothstep(1.5,5.,w)))*uNight*vec3(1.,.58,.22)*.6*(.4+.8*hq); }
+  c=mix(c,vec3(.035,.05,.07)*(.8+.7*hq),wn*uWin); emit+=wn*step(.52,mix(hq,.7,smoothstep(1.5,5.,w)))*uNight*vec3(1.,.58,.22)*.6*(.4+.8*hq); }
 if(T==1||T==6){ vec3 r=reflect(eye,vN0); r.y=abs(r.y); float fr=pow(1.-abs(dot(eye,vN0)),3.); vec3 sk=skyCol(normalize(r+vec3(0.,.03*h,0.)));
   c=mix(c,sk*(T==6?.62:.5)*(.75+.5*h),(T==6?.34:.12)+.45*fr);
   float lit=T==6?step(.68,h13(vec3(floor(cell.xz*vS/3.),floor(cell.y*vS/4.)))):step(.5,h13(floor(cell*vS/vec3(3.,4.,3.))+7.));
@@ -148,7 +148,7 @@ gl_FragColor=vec4(c,1.);
   }
 
   // ------------------------------------------------------------------ workers
-  const src = `(${CityLandmarks})();(${CityWorker})();`, url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+  const src = `(${VoxelKit})();(${CityLandmarks})();${window.CityExtra ? `(${window.CityExtra})();` : ''}(${CityWorker})();`, url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
   const nw = clamp((navigator.hardwareConcurrency || 4) - 2, 2, touch ? 2 : 5), pool = [], jobs = new Map(); let jid = 0;
   const post = (w, m, cb) => { m.id = ++jid; w.busy++; jobs.set(m.id, cb); w.postMessage(m); };
   for (let i = 0; i < nw; i++) { const w = new Worker(url); w.busy = 0; w.onmessage = e => { w.busy--; const f = jobs.get(e.data.id); jobs.delete(e.data.id); f(e.data); pump(); }; w.onerror = e => { console.error('worker', e.message, e.lineno); }; w.postMessage({ city: window.CITY }); pool.push(w); }
@@ -163,7 +163,7 @@ gl_FragColor=vec4(c,1.);
   function solid(g, mat, x, y, z, s) { const m = new THREE.Mesh(g, mat); m.position.set(x, y, z); m.scale.setScalar(s); m.matrixAutoUpdate = false; m.updateMatrix(); m.castShadow = m.receiveShadow = true; scene.add(m); return m; }
 
   // ------------------------------------------------------------------ tiles (quadtree, 1/2/4/8 m voxels)
-  const tiles = new Map(); let Q = touch ? .62 : 1, RANGE = touch ? 3900 : 6000; const SPLIT = [0, 0, 0, 0];
+  const RIVER = (window.CITYCONF && window.CITYCONF.river) || 0, tiles = new Map(); let Q = touch ? .62 : 1, RANGE = touch ? 3900 : 6000; const SPLIT = [0, 0, 0, 0];
   const quality = q => { Q = q; SPLIT[1] = 250 * q; SPLIT[2] = 680 * q; SPLIT[3] = 2100 * q; dirtySel = true; };
   let dirtySel = true, want = [], quads = 0, tick = 0, lastSel = ''; C.L0 = []; C.dirty = 0; C.tiles = tiles;
   const key = (l, x, z) => l * 16777216 + (x + 2048) * 4096 + z + 2048;
@@ -207,26 +207,26 @@ gl_FragColor=vec4(c,1.);
       let t; while (want.length) { const c = want.shift()[1]; if (c.st === 0) { t = c; break; } } if (!t) return;
       t.st = 1; post(w, { l: t.l, x: t.x, z: t.z }, m => {
         if (t.dead) return; t.st = 2; t.q = m.quads; quads += m.quads; C.built = (C.built || 0) + 1; const s = 1 << t.l;
-        if (m.quads) { t.mesh = solid(geom(m, [64, 20 / s, 64, 95 + 130 / s]), vox, t.x * 128 * s, -s, t.z * 128 * s, s); t.mesh.visible = false; }
+        if (m.quads) { t.mesh = solid(geom(m, [64, 20 / s, 64, 95 + 130 / s]), vox, t.x * 128 * s, -s - (s < 8 ? RIVER : 0), t.z * 128 * s, s); t.mesh.visible = false; }
         t.floor = m.floor; t.surf = m.surf; t.props = m.props; dirtySel = true;
       });
     }
   }
   // ------------------------------------------------------------------ landmarks
-  CityLandmarks(); const LM = window.LANDMARKS.map(o => ({ ...o, mesh: [], cur: -1 })), lmq = []; C.LM = LM;
+  VoxelKit(); CityLandmarks(); if (window.CityExtra) window.CityExtra(); /* a private copy's own models */ const LM = window.LANDMARKS.map(o => ({ ...o, mesh: [], cur: -1 })), lmq = []; C.LM = LM;
   function queueLandmarks() {
   LM.forEach((o, i) => lmq.push(w => post(w, { landmark: i }, m => {
     m.lods.forEach((l, k) => { const s = l.v; o.mesh[k] = solid(geom(l, [o.w / 2 / s, o.h / 2 / s, o.d / 2 / s, Math.hypot(o.w, o.h, o.d) / 2 / s + 2]), vox, o.cx - o.w / 2, (o.y || 0) - s, o.cz - o.d / 2, s); const M = o.mesh[k]; M.visible = false; if (o.rot) { const c = Math.cos(o.rot), q = Math.sin(o.rot); M.rotation.y = o.rot; M.position.x = o.cx - (o.w * c + o.d * q) / 2; M.position.z = o.cz - (-o.w * q + o.d * c) / 2; M.updateMatrix(); } });
     o.floor = m.floor; o.fw = m.fw; o.cur = -1; C.lmDone = (C.lmDone || 0) + 1; C.dirty++;
   })));
-  lmq.push(w => post(w, { mountains: 1 }, m => { const g = geom(m, [118, 20, 118, 180]), k = new THREE.Mesh(g, voxelMaterial(.42)); k.position.set(-118 * 110, -52, -118 * 110); k.scale.set(110, 46, 110); k.frustumCulled = false; scene.add(k); C.hills = k; }));
+  if (!window.CITYCONF || window.CITYCONF.hills !== false) lmq.push(w => post(w, { mountains: 1 }, m => { const g = geom(m, [118, 20, 118, 180]), k = new THREE.Mesh(g, voxelMaterial(.42)); k.position.set(-118 * 110, -52, -118 * 110); k.scale.set(110, 46, 110); k.frustumCulled = false; scene.add(k); C.hills = k; }));
   }
   queueLandmarks();
   { const m = voxelMaterial(), g = new THREE.CircleGeometry(15500, 48); g.rotateX(-Math.PI / 2); const n = g.attributes.position.count, a = new Uint8Array(n * 4); for (let i = 0; i < n; i++) a.set([168, 156, 144, 7 * 24 + 2 * 4 + 3], i * 4); g.setAttribute('aC', new THREE.BufferAttribute(a, 4)); const d = new THREE.Mesh(g, m); d.position.y = -9; d.frustumCulled = false; scene.add(d); C.frame.push(() => { d.position.x = cam.position.x; d.position.z = cam.position.z; d.updateMatrix(); if (C.hills) { C.hills.position.x = cam.position.x - 118 * 110; C.hills.position.z = cam.position.z - 118 * 110; } }); }
   function lodLandmarks() {
     for (const o of LM) if (o.mesh.length) {
       const d = Math.hypot(Math.max(0, Math.abs(cam.position.x - o.cx) - o.w / 2), Math.max(0, cam.position.y - o.h - (o.y || 0)), Math.max(0, Math.abs(cam.position.z - o.cz) - o.d / 2)) / Q;
-      const k = d < 70 + o.v * 620 ? 0 : d < 200 + o.v * 2200 ? 1 : 2; if (k !== o.cur) { o.cur = k; o.mesh.forEach((m, i) => m.visible = i === k); C.dirty++; }
+      const n = o.near || 1, k = d < (70 + o.v * 620) * n ? 0 : d < (200 + o.v * 2200) * n ? 1 : 2; if (k !== o.cur) { o.cur = k; o.mesh.forEach((m, i) => m.visible = i === k); C.dirty++; }
     }
   }
   // height you can stand on, and what it is made of
@@ -278,7 +278,7 @@ gl_FragColor=vec4(c,1.);
 
   const blocked = (x, z, y) => { const r = .32; for (const [a, b] of [[r, r], [-r, r], [r, -r], [-r, -r]]) { if (C.floorAt(x + a, z + b) > y + 1.05) return true; if (y < 1 && C.props && C.props.has(Math.floor((x + a) * 2) * 65536 + Math.floor((z + b) * 2))) return true; } return false; };
   function move(dt) {
-    if (S.mode === 'ride') { S.speed = 0; return; }
+    if (S.mode === 'ride' || S.frozen) { S.speed = 0; return; }
     const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - stick.y, s = (keys.KeyD || (keys.ArrowRight && 0) ? 1 : 0) - (keys.KeyA ? 1 : 0) + stick.x, run = keys.ShiftLeft || keys.ShiftRight;
     const tr = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0); if (tr) { if (S.mode === 'orbit') { S.o.yaw -= tr * dt; S.auto = false; } else S.yaw += tr * dt * 1.9; }
     if (S.mode === 'orbit') {

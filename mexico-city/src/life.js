@@ -3,6 +3,7 @@
 (function () {
   'use strict';
   const C = window.CDMX; if (!C.scene) return;
+  const CC = window.CITYCONF || null, LF = CC && CC.life || {}; // another city's own street life; without it this is Mexico City
   const { scene, U, clamp, S } = Object.assign({}, C, { S: C.state }), R = Math.random, D = window.CITY;
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), Z = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0), col = new THREE.Color(), O0 = new THREE.Matrix4().makeScale(0, 0, 0);
 
@@ -43,6 +44,10 @@
     pigeon: model([[0, .1, 0, .16, .16, .34, 0x7b8088], [0, .2, .18, .11, .16, .11, 0x5a6570], [0, .14, -.24, .12, .05, .18, 0x4c5158], [-.16, .2, 0, .2, .03, .24, 0x9aa0a8, 's'], [.16, .2, 0, .2, .03, .24, 0x9aa0a8, 's']]),
     plane: model([[0, 0, 0, 4, 4, 38, 0xf1f1ee], [0, 1, 19.5, 3, 2.4, 3, 0xf1f1ee], [0, 2.4, 19, 3.2, .8, 1.6, GL], [0, .3, 1, 36, .6, 6, 0xd9dbdc], [0, 3, -17, 13, .5, 3.6, 0x1f3f6e], [0, 4, -17.5, .6, 7, 4.4, 0x1f3f6e], [-7, -1.6, 3, 2, 2, 4.6, 0xb9bec2], [7, -1.6, 3, 2, 2, 4.6, 0xb9bec2], [-18, .4, 0, .6, .5, .6, RE, 'e'], [18, .4, 0, .6, .5, .6, 0x3ad06a, 'e']])
   };
+  G.bouquin = model([[0, 0, 0, 2.2, .95, .5, 0x8a8478], [0, .95, 0, 2.3, .42, .85, 0x1f4d38], [0, 1.37, -.34, 2.3, .75, .1, 0x1f4d38], [0, 2.05, .02, 2.3, .07, .85, 0x1a4030], ...Array.from({ length: 12 }, (_, i) => [-1 + i * .18, 1.37, .05, .13, .26 + (i * 7 % 4) * .03, .5, [0xc4472e, 0xe9dcc0, 0x2f5f9e, 0xe0a52c, 0x7a5a9a, 0x3f7a58][i * 5 % 6]])]);
+  G.cafe = model([...[-1.1, 1.1].flatMap(x => [[x, 0, 0, .09, .72, .09, 0x2a2c2e], [x, .72, 0, .72, .05, .72, 0xe9e4d8], ...[-.62, .62].flatMap(z => [[x, .42, z, .42, .05, .42, W, 'p'], [x, .47, z + Math.sign(z) * .19, .42, .46, .05, W, 'p'], [x - .17, 0, z, .04, .42, .36, 0x7a5a3a], [x + .17, 0, z, .04, .42, .36, 0x7a5a3a]])]), [-1.1, .77, .1, .1, .14, .1, 0x6b3f22], [1.2, .77, -.1, .1, .2, .1, 0xd9a93a]]);
+  G.morris = model([[0, 0, 0, 1.5, .5, 1.5, 0x1f4d38], [0, .5, 0, 1.25, 2.6, 1.25, 0xe9dcc0], [0, .8, .64, .9, 1.9, .03, 0xc4472e, 'e'], [.64, .8, 0, .03, 1.9, .9, 0x2f5f9e, 'e'], [-.64, .8, 0, .03, 1.9, .9, 0xe0a52c, 'e'], [0, 3.1, 0, 1.7, .25, 1.7, 0x1f4d38], [0, 3.35, 0, 1.2, .4, 1.2, 0x1f4d38], [0, 3.75, 0, .7, .4, .7, 0x1f4d38], [0, 4.15, 0, .15, .5, .15, 0xd9a93a]]);
+  if (LF.models) Object.assign(G, LF.models(model));
   const walk = { value: 1 }, mat = C.propMaterial(), matW = C.propMaterial({ walk }), matS = C.propMaterial({ sway: 1, side: THREE.DoubleSide });
   function pool(geo, n, m = mat, shadow = true) { const i = new THREE.InstancedMesh(geo, m, n); i.frustumCulled = false; i.castShadow = shadow; i.receiveShadow = true; i.count = 0; i.setColorAt(0, col.set(W)); scene.add(i); return i; }
   const put = (p, i, x, y, z, a, c, s = 1) => { p.setMatrixAt(i, M.compose(P.set(x, y, z), Q.setFromAxisAngle(UP, a), Z.setScalar(s))); if (c !== undefined) p.setColorAt(i, col.set(c)); };
@@ -52,18 +57,18 @@
   const pick = (a, r) => a[Math.min(a.length - 1, r * a.length | 0)];
 
   // ------------------------------------------------------------------ static furniture from the loaded 1 m tiles
-  const big = C.touch ? .5 : 1, stat = { lamp: pool(G.lamp, 2200), sedan: pool(G.sedan, 1500 * big), vocho: pool(G.vocho, 400 * big), taxi: pool(G.taxi, 300 * big), stall: pool(G.stall, 900), picado: pool(G.picado, 300, matS), metro: pool(G.metro, 40), bench: pool(G.bench, 500) };
+  const big = C.touch ? .5 : 1, stat = { lamp: pool(G.lamp, 2200), sedan: pool(G.sedan, 1500 * big), vocho: pool(G.vocho, 400 * big), taxi: pool(G.taxi, 300 * big), stall: pool(G.stall, 900), picado: pool(G.picado, 300, matS), metro: pool(G.metro, 40), bench: pool(G.bench, 500), ...(CC ? { bouquin: pool(G.bouquin, 700), cafe: pool(G.cafe, 700), morris: pool(G.morris, 60) } : {}) };
   const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,214,150,1)'); g.addColorStop(.25, 'rgba(255,170,80,.42)'); g.addColorStop(1, 'rgba(255,140,50,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
   const glow = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ map: glowTex, size: 5, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); glow.frustumCulled = false; scene.add(glow);
   (C.onTiles = C.onTiles || []).push(L0 => {
-    const n = { lamp: 0, sedan: 0, vocho: 0, taxi: 0, stall: 0, picado: 0, metro: 0, bench: 0 }, g = [], solid = C.props = new Set();
+    const n = { lamp: 0, sedan: 0, vocho: 0, taxi: 0, stall: 0, picado: 0, metro: 0, bench: 0, bouquin: 0, cafe: 0, morris: 0 }, g = [], solid = C.props = new Set();
     const wall = (x, z, a, w, d) => { const s = Math.sin(a), c = Math.cos(a); for (let i = -d / 2; i <= d / 2; i += .45) for (let j = -w / 2; j <= w / 2; j += .45) solid.add(Math.floor((x + s * i + c * j) * 2) * 65536 + Math.floor((z + c * i - s * j) * 2)); };
     const add = (k, x, y, z, a, c) => { const p = stat[k]; if (n[k] < p.instanceMatrix.count) put(p, n[k]++, x, y, z, a, c); };
     for (const t of L0) if (t.props) for (let i = 0; i < t.props.length; i += 6) {
       const [k, x, y, z, a, c] = t.props.subarray(i, i + 6), r = (c % 997) / 997, q = (c % 89) / 89;
       if (k === 0) { add('lamp', x, y, z, a + Math.PI / 2, W); g.push(x + Math.cos(a) * .95, 4.4, z - Math.sin(a) * .95); }
       else if (k === 1) { wall(x, z, a, 1.8, 4.2); add(r < .1 ? 'vocho' : r < .16 ? 'taxi' : 'sedan', x, y, z, a, r < .1 ? pick(VOCHO, q) : pick(PAINT, q)); }
-      else if (k === 2) { wall(x, z, a, 2.7, 1.8); add('stall', x, y, z, a, pick(TARP, r)); } else if (k === 3) add('picado', x, y, z, a, W); else if (k === 4) add('metro', x, y, z, a, W); else if (k === 5) add('bench', x, y, z, a, W);
+      else if (k === 2) { wall(x, z, a, 2.7, 1.8); add('stall', x, y, z, a, pick(TARP, r)); } else if (k === 3) add('picado', x, y, z, a, W); else if (k === 4) add('metro', x, y, z, a, W); else if (k === 5) add('bench', x, y, z, a, W); else if (k === 6) { wall(x, z, a, 2.2, .8); add('bouquin', x, y, z, a, W); } else if (k === 7) { wall(x, z, a, 2.8, 1.4); add('cafe', x, y, z, a, pick(LF.chairs || PAINT, r)); } else if (k === 8) { wall(x, z, a, 1.4, 1.4); add('morris', x, y, z, a, W); }
     }
     for (const k in stat) done(stat[k], n[k], true);
     glow.geometry.setAttribute('position', new THREE.Float32BufferAttribute(g, 3)); glow.geometry.setDrawRange(0, g.length / 3);
@@ -73,9 +78,9 @@
   const un = p => { const o = []; let x = 0, z = 0; for (let i = 0; i < p.length; i += 2) { x += p[i]; z += p[i + 1]; o.push(x / D.q, z / D.q); } return o; };
   const node = new Map(), E = [];
   for (const r of D.roads) {
-    const p = un(r[7]), e = { c: r[0], hw: r[1] / 20, lanes: r[2], one: r[3], name: D.names[r[4]], p, L: 0, i: E.length }; e.ref = /Reforma/.test(e.name); e.mad = /Madero/.test(e.name);
+    const p = un(r[7]), e = { c: r[0], hw: r[1] / 20, lanes: r[2], one: r[3], name: D.names[r[4]], p, L: 0, i: E.length }; e.ref = (LF.grand || /Reforma/).test(e.name); e.mad = /Madero/.test(e.name);
     for (let i = 0; i + 3 < p.length; i += 2) e.L += Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]); if (e.L < 3) continue;
-    e.a = p[0].toFixed(1) + ',' + p[1].toFixed(1); e.b = p[p.length - 2].toFixed(1) + ',' + p[p.length - 1].toFixed(1); e.i = E.length; E.push(e);
+    e.a = p[0].toFixed(1) + ',' + p[1].toFixed(1); e.b = p[p.length - 2].toFixed(1) + ',' + p[p.length - 1].toFixed(1); e.i = E.length; if (r[8]) e.shut = 1; E.push(e);
     for (const k of [e.a, e.b]) { if (!node.has(k)) node.set(k, []); node.get(k).push(e); }
   }
   const cellE = new Map(), CK = 60, ck = (x, z) => Math.floor(x / CK) * 10007 + Math.floor(z / CK);
@@ -96,7 +101,7 @@
     for (let k = 0; k < 14; k++) {
       const e = near[R() * near.length | 0]; if (!e) return false; const d = e.one ? 1 : R() < .5 ? 1 : -1, s = R() * e.L; at(e, s, d, 0, T); const r = Math.hypot(T.x - S.cx, T.z - S.cz);
       if (r > 430 || !first && r < 170) continue; v.e = e; v.d = d; v.s = s; v.l = R() * lanes(e, d) | 0; v.on = true; v.off = lane(v); v.v = 5; v.y = undefined;
-      const q = R(); v.k = e.ref ? (q < .13 ? 'bus' : q < .42 ? 'taxi' : 'sedan') : q < .24 ? 'taxi' : q < .29 ? 'vocho' : q < .35 && e.c < 4 ? 'pesero' : 'sedan'; if (v.k === 'bus') v.l = lanes(e, d) - 1; v.len = v.k === 'bus' ? 11 : v.k === 'pesero' ? 7 : 4.6; v.c = v.k === 'vocho' ? pick(VOCHO, R()) : pick(PAINT, R()); return true;
+      const q = R(); v.k = LF.vehicle ? LF.vehicle(e, q) : e.ref ? (q < .13 ? 'bus' : q < .42 ? 'taxi' : 'sedan') : q < .24 ? 'taxi' : q < .29 ? 'vocho' : q < .35 && e.c < 4 ? 'pesero' : 'sedan'; if (v.k === 'bus') v.l = lanes(e, d) - 1; v.len = v.k === 'bus' ? 11 : v.k === 'pesero' ? 7 : 4.6; v.c = v.k === 'vocho' ? pick(VOCHO, R()) : pick(PAINT, R()); return true;
     } return false;
   }
   for (let i = 0; i < NV; i++) cars.push({ on: false, k: 'sedan', x: 0, z: 0, a: 0, off: 0 });
@@ -126,7 +131,7 @@
 
   // ------------------------------------------------------------------ people
   const NP = C.touch ? 110 : 260, folk = [], pm = [pool(G.person, NP, matW), pool(G.woman, NP, matW)];
-  const ZONES = [[-84, -76, 88, 58], [-98, -122, 100, -92], [-918, -136, -846, -102], [-1370, -330, -990, -130], [-2350, -138, -2212, -20], [-3512, 1100, -3480, 1136], [-4920, 2012, -4840, 2074], [-1948, 9462, -1862, 9558], [-2098, 9470, -1984, 9584], [-1815, 8941, -1750, 8953], [-1978, 9545, -1950, 9590]];
+  const ZONES = LF.zones || [[-84, -76, 88, 58], [-98, -122, 100, -92], [-918, -136, -846, -102], [-1370, -330, -990, -130], [-2350, -138, -2212, -20], [-3512, 1100, -3480, 1136], [-4920, 2012, -4840, 2074], [-1948, 9462, -1862, 9558], [-2098, 9470, -1984, 9584], [-1815, 8941, -1750, 8953], [-1978, 9545, -1950, 9590]];
   for (let i = 0; i < NP; i++) folk.push({ on: false, g: i & 1, c: pick(CLOTH, R()), v: 1 + R() * .7, sz: .92 + R() * .16 });
   function spawnP(p, first) {
     const zn = ZONES.find(z => S.cx > z[0] - 70 && S.cx < z[2] + 70 && S.cz > z[1] - 70 && S.cz < z[3] + 70);
@@ -144,6 +149,7 @@
         at(p.e, p.s, p.d, p.off, T); const g = 1 - Math.exp(-dt * 2.2), dx = (T.x - p.x) * g, dz = (T.z - p.z) * g; p.x += dx; p.z += dz; p.a = Math.atan2(T.dx, T.dz);
       }
       if (Math.hypot(p.x - S.cx, p.z - S.cz) > 165) { p.on = false; continue; }
+      if (S.frozen && Math.hypot(p.x - C.cam.position.x, p.z - C.cam.position.z) < 6) continue; /* nobody walks through a conversation */
       const h = C.floorAt(p.x, p.z); if (h > 3 && h < 40 || h > 60) { p.hid = (p.hid || 0) + dt; if (p.hid > 3) { p.on = false; p.hid = 0; } continue; }
       put(pm[p.g], n[p.g]++, p.x, h, p.z, p.a || 0, p.c, p.sz);
     }
@@ -151,20 +157,20 @@
   }
 
   // ------------------------------------------------------------------ characters and sound sources
-  const fixed = [['organ', -46, 40, 2.6], ['organ', -545, -54, .3], ['organ', -1128, -118, 0], ['globero', 34, 34, 2], ['globero', -1096, -216, 1], ['globero', -872, -118, 0], ['globero', -5080, 1880, 0], ['cart', -690, -104, 1.4], ['cart', -2230, -30, 2], ['cart', -3440, 1085, 1], ['cart', 118, 210, 0], ['organ', -1868, 9512, -1], ['organ', -1806, 8944, .6], ['globero', -1916, 9476, 1], ['globero', -2008, 9540, -1], ['cart', -1812, 9240, 0], ['cart', -2070, 9500, 1.5]];
+  const fixed = LF.fixed || [['organ', -46, 40, 2.6], ['organ', -545, -54, .3], ['organ', -1128, -118, 0], ['globero', 34, 34, 2], ['globero', -1096, -216, 1], ['globero', -872, -118, 0], ['globero', -5080, 1880, 0], ['cart', -690, -104, 1.4], ['cart', -2230, -30, 2], ['cart', -3440, 1085, 1], ['cart', 118, 210, 0], ['organ', -1868, 9512, -1], ['organ', -1806, 8944, .6], ['globero', -1916, 9476, 1], ['globero', -2008, 9540, -1], ['cart', -1812, 9240, 0], ['cart', -2070, 9500, 1.5]];
   C.sounds = [];
-  const special = {}; for (const [k, x, z, a] of fixed) { const p = special[k] || (special[k] = Object.assign(pool(G[k], 12), { list: [] })); p.list.push([x, z, a]); if (k === 'organ') C.sounds.push({ k: 'organ', name: 'Organillero', x, z, c: '#f7b733' }); if (k === 'cart') C.sounds.push({ k: 'camote', name: 'Camotes', x, z, c: '#ff8a5c' }); }
+  const special = {}; for (const [k, x, z, a] of fixed) { const p = special[k] || (special[k] = Object.assign(pool(G[k], 12), { list: [] })); p.list.push([x, z, a]); if (k === 'organ') C.sounds.push({ k: 'organ', name: LF.organ || 'Organillero', x, z, c: '#f7b733' }); if (k === 'cart' && !CC) C.sounds.push({ k: 'camote', name: 'Camotes', x, z, c: '#ff8a5c' }); }
   for (const k in special) { special[k].list.forEach(([x, z, a], i) => put(special[k], i, x, 0, z, a, W)); done(special[k], special[k].list.length, true); }
-  const DC = [84, -108], dancers = pool(G.dancer, 12, matW); C.sounds.push({ k: 'drum', name: 'Concheros', x: DC[0], z: DC[1], c: '#e0257c' }, { k: 'bell', name: 'Campanas', x: -20, z: -140, y: 34, c: '#ffe08a' }, { k: 'bell', name: 'Campanas', x: -1942, z: 9560, y: 20, c: '#ffe08a' });
-  { // the line outside the Casa Azul
+  const DC = [84, -108], dancers = pool(G.dancer, 12, matW); if (CC) C.sounds.push(...LF.sounds); else C.sounds.push({ k: 'drum', name: 'Concheros', x: DC[0], z: DC[1], c: '#e0257c' }, { k: 'bell', name: 'Campanas', x: -20, z: -140, y: 34, c: '#ffe08a' }, { k: 'bell', name: 'Campanas', x: -1942, z: 9560, y: 20, c: '#ffe08a' });
+  if (!CC) { // the line outside the Casa Azul
     const q = [pool(G.person, 12), pool(G.woman, 12)], n = [0, 0]; for (let i = 0; i < 19; i++) { const g = i * 7 % 3 ? 1 : 0; if (n[g] < 12) put(q[g], n[g]++, -1771 + i * 1.15 - (i > 12 ? 1 : 0), 0, 8941.3 + (i * 5 % 3) * .22, Math.PI / 2 * -1 + (i * 3 % 5 - 2) * .22, pick(CLOTH, (i * 37 % 100) / 100), .94 + (i % 4) * .04); } done(q[0], n[0], true); done(q[1], n[1], true); }
-  for (const [x, z] of [[-881, -118], [-1170, -200], [-3879, 1381], [-1290, -190], [-1060, -190], [-2030, 9523]]) C.sounds.push({ k: 'water', name: 'Fuente', x, z, c: '#6fd3e0' });
-  function dance(t) { for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832 + t * .16, b = t * 5.2; put(dancers, i, DC[0] + Math.cos(a) * 6.5, Math.abs(Math.sin(b)) * .22, DC[1] + Math.sin(a) * 6.5, -a - Math.PI / 2 + Math.sin(t * 1.3 + i) * .7, TARP[i % 8]); } done(dancers, 12, true); }
+  for (const [x, z] of [[-881, -118], [-1170, -200], [-3879, 1381], [-1290, -190], [-1060, -190], [-2030, 9523]]) if (!CC) C.sounds.push({ k: 'water', name: 'Fuente', x, z, c: '#6fd3e0' });
+  function dance(t) { if (CC) return; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832 + t * .16, b = t * 5.2; put(dancers, i, DC[0] + Math.cos(a) * 6.5, Math.abs(Math.sin(b)) * .22, DC[1] + Math.sin(a) * 6.5, -a - Math.PI / 2 + Math.sin(t * 1.3 + i) * .7, TARP[i % 8]); } done(dancers, 12, true); }
   dancers.frustumCulled = false;
 
   // ------------------------------------------------------------------ pigeons
-  const flocks = [[-30, -104], [52, 20], [-1170, -160], [-881, -126], [-2281, -30], [-1908, 9508], [-2046, 9508]].map(([x, z]) => ({ x, z, up: 0, tx: x, tz: z })), NB = 34, birds = pool(G.pigeon, NB * flocks.length, C.propMaterial({ walk: { value: 1.6 } }), false), bd = Array.from({ length: NB * flocks.length }, () => ({ x: (R() - .5) * 11, z: (R() - .5) * 11, a: R() * 6, h: 0, p: R() * 6 }));
-  flocks.forEach(f => C.sounds.push(f.s = { k: 'pigeon', name: 'Palomas', x: f.x, z: f.z, c: '#c9d3dd' }));
+  const flocks = (LF.flocks || [[-30, -104], [52, 20], [-1170, -160], [-881, -126], [-2281, -30], [-1908, 9508], [-2046, 9508]]).map(([x, z]) => ({ x, z, up: 0, tx: x, tz: z })), NB = 34, birds = pool(G.pigeon, NB * flocks.length, C.propMaterial({ walk: { value: 1.6 } }), false), bd = Array.from({ length: NB * flocks.length }, () => ({ x: (R() - .5) * 11, z: (R() - .5) * 11, a: R() * 6, h: 0, p: R() * 6 }));
+  flocks.forEach(f => C.sounds.push(f.s = { k: 'pigeon', name: LF.pigeons || 'Palomas', x: f.x, z: f.z, c: '#c9d3dd' }));
   function pigeons(dt, t) {
     let n = 0; flocks.forEach((f, k) => {
       const d = Math.hypot(f.x - S.x, f.z - S.z); if (S.mode !== 'orbit' && S.y < 6 && d < 6 && f.up <= 0) { f.up = 6 + R() * 3; f.a = R() * 6.28; f.ox = f.x; f.oz = f.z; f.tx = f.x + (R() - .5) * 34; f.tz = f.z + (R() - .5) * 24; if (C.flap) C.flap(f.x, f.z); }
@@ -176,7 +182,7 @@
   // ------------------------------------------------------------------ the monumental flag: 25 x 14.3 m of half-metre cubes
   const FW = 50, FH = 28, flag = pool(new THREE.BoxGeometry(.52, .52, .16), FW * FH, C.propMaterial()); { const g = flag.geometry, n = g.attributes.position.count, a = new Float32Array(n * 3), w = new Float32Array(n * 3).fill(1); for (let i = 0; i < n; i++) a[i * 3] = 1; g.setAttribute('aF', new THREE.BufferAttribute(a, 3)); g.setAttribute('color', new THREE.BufferAttribute(w, 3)); }
   { const EG = ['....bb......', '...bbbb.b...', '..gb.bbbb...', '...bbbbbbb..', '....bbbbbbb.', '..rrbbbbbb..', '...ttbbbt...', '..tt.tt.tt..', '..ttttttttt.', '.ll..tt..ll.', '..lll..lll..', '....llll....']; for (let j = 0; j < FH; j++) for (let i = 0; i < FW; i++) { const x = i * 3 / FW | 0, ex = i - 19, ey = 19 - j, k = (EG[ey] || '')[ex] || '.'; flag.setColorAt(j * FW + i, col.set(k === 'b' ? 0x7a4e2a : k === 'g' ? 0xd9a02e : k === 'r' ? 0xb23a2e : k === 't' ? 0x3f8a4e : k === 'l' ? 0x5f9a4a : [0x0b6b45, 0xf4f1e8, 0xc2202c][x])); } }
-  function wave(t) {
+  function wave(t) { if (CC) return;
     for (let i = 0; i < FW; i++) { const u = i / FW, amp = .25 + u * 2.6, y = -u * u * 2.4; for (let j = 0; j < FH; j++) { const ph = t * 2.6 - i * .2 + j * .05, z = Math.sin(ph) * amp + Math.sin(ph * .47 + 1) * u * 1.6, s = Math.cos(ph) * .3 * u; M.compose(P.set(.5 + i * .485, 37.2 + j * .5 + y + Math.sin(ph * .8) * u * .5, z), Q.setFromAxisAngle(UP, -s), Z.setScalar(1)); flag.setMatrixAt(j * FW + i, M); } } done(flag, FW * FH);
   }
 
@@ -185,7 +191,7 @@
   const clouds = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: .93 }), cb.length + 24); clouds.frustumCulled = false; scene.add(clouds);
   const cq = new THREE.Quaternion(), cs = new THREE.Vector3(); let ct = -9;
   function sky(t) {
-    if (t - ct > .1) { ct = t; cb.forEach((b, i) => { let x = b[0] + t * 3; x = (x + 7600) % 15200 - 7600; clouds.setMatrixAt(i, M.compose(P.set(x, b[1], b[2]), cq, cs.set(b[3], b[4], b[5]))); }); for (let i = 0; i < 24; i++) { const u = (i / 24 + t * .004) % 1, s = 60 + u * 330; clouds.setMatrixAt(cb.length + i, M.compose(P.set(C.cam.position.x + 8730 + u * 2300, 1540 + u * 620 + Math.sin(i * 9) * 60, C.cam.position.z + 5170 + Math.sin(i * 5 + u * 4) * 130 * u), cq, cs.set(s, s * .62, s))); } clouds.instanceMatrix.needsUpdate = true; clouds.material.color.setRGB(1, 1, 1).lerp(U.uHor.value, .35).multiplyScalar(1 - U.uNight.value * .86); }
+    if (t - ct > .1) { ct = t; cb.forEach((b, i) => { let x = b[0] + t * 3; x = (x + 7600) % 15200 - 7600; clouds.setMatrixAt(i, M.compose(P.set(x, b[1], b[2]), cq, cs.set(b[3], b[4], b[5]))); }); if (!CC) for (let i = 0; i < 24; i++) { const u = (i / 24 + t * .004) % 1, s = 60 + u * 330; clouds.setMatrixAt(cb.length + i, M.compose(P.set(C.cam.position.x + 8730 + u * 2300, 1540 + u * 620 + Math.sin(i * 9) * 60, C.cam.position.z + 5170 + Math.sin(i * 5 + u * 4) * 130 * u), cq, cs.set(s, s * .62, s))); } clouds.instanceMatrix.needsUpdate = true; clouds.material.color.setRGB(1, 1, 1).lerp(U.uHor.value, .35).multiplyScalar(1 - U.uNight.value * .86); }
     const k = (t % 75) / 75; plane.visible = k < .8; plane.position.set(-5200 + k * 11800, 760 - k * 520, 900 - k * 900); plane.rotation.set(-.04, Math.PI / 2 + .08, 0, 'YXZ');
   }
   const plane = new THREE.Mesh(G.plane, C.propMaterial()); scene.add(plane);
