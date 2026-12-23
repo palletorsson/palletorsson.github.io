@@ -1,0 +1,42 @@
+/* Paris: stops, routes and street life. Loaded before the shared city engine. */
+window.CITYCONF = {
+  id: 'paris', river: 4, hills: false, windows: .62, second: 'eiffel', metroWord: 'Métro',
+  lineName: l => l.startsWith('RER') ? l : 'Line ' + l,
+  sameStation: [['Saint-Michel', 'Saint-Michel Notre-Dame'], ['Cluny - La Sorbonne', 'Saint-Michel Notre-Dame'], ['Châtelet', 'Châtelet - Les Halles'], ['Les Halles', 'Châtelet - Les Halles'], ['Solférino', "Musée d'Orsay"], ['Bir-Hakeim', 'Champ de Mars - Tour Eiffel'], ['Alma - Marceau', "Pont de l'Alma"]],
+  opening: { x: -200, y: 30, z: -20, yaw: 1.32, pitch: .27, dist: innerWidth < innerHeight ? 860 : 640 },
+  lines: [{ n: 'Islands and Left Bank', c: '#8f2f5b' }, { n: 'Louvre to Eiffel Tower', c: '#2a6f97' }],
+  // at: orbit target. o: yaw, pitch, distance. w: where you stand, and what you look at
+  stops: [
+    { id: 'notredame', n: 'Notre-Dame', t: 'Cathédrale Notre-Dame', f: 'Begun in 1163. Fire took the roof and spire in April 2019, and the cathedral reopened in December 2024 with both rebuilt.', at: [90, 24, 10], o: [-1.0, .3, 200], w: [-38, 12, 40, 38, 10], i: 'M5 21V6h4v15M15 21V6h4v15M9 10h6M9 21h6M12 14.500a1.700 1.700 0 100-3.400 1.700 1.700 0 000 3.400M11 21v-3h2v3' },
+    { id: 'jean23', n: 'Square Jean XXIII', t: 'Square Jean-XXIII', f: 'The garden behind the cathedral, with the best view of its flying buttresses.', at: [176, 10, 10], o: [1.25, .34, 130], w: [214, 12, 150, 28, 10], i: 'M12 21v-8M8 13a4 4 0 118 0zM4 21h16M6 17h2M16 17h2' },
+    { id: 'shakespeare', n: 'Shakespeare & Co', t: 'Shakespeare and Company', f: 'The English-language bookshop opposite Notre-Dame, opened by George Whitman in 1951. Booksellers’ green boxes line the quay outside.', at: [-71, 6, 134], o: [2.7, .42, 92], w: [-66, 116, -72, 7, 138], i: 'M4 5h7v15H4zM13 5h7v15h-7zM11 7h2M6 9h3M15 9h3M6 12h3M15 12h3' },
+    { id: 'michel', n: 'Saint-Michel', t: 'Place Saint-Michel', f: 'The archangel fights the devil on this fountain of 1860, the usual meeting point for the Latin Quarter.', at: [-315, 11, 158], o: [2.75, .26, 74], w: [-309, 130, -315, 12, 163], i: 'M6 21V8a6 6 0 0112 0v13M4 21h16M12 9v6M10 11h4M9 18h6' },
+    { id: 'buci', n: 'Rue de Buci', t: 'Rue de Buci', f: 'A short market street in Saint-Germain, full of bakeries, cheese and café tables.', at: [-757, 6, 322], o: [.7, .55, 110], w: [-779, 326, -740, 6, 316], i: 'M4 13c0-5 5-8 9-7s8 5 7 9c-2 0-3-2-5-3s-4 0-5 2-1 3-2 4c-2 0-4-2-4-5zM9 8l2 4M13 7l1 4' },
+    { id: 'luxembourg', n: 'Luxembourg', t: 'Jardin du Luxembourg', f: 'Laid out for Marie de Médicis from 1612. Students from the Sorbonne pull the green metal chairs into the sun.', at: [-446, 8, 1020], o: [.6, .5, 280], w: [-440, 1078, -446, 9, 1000], i: 'M4 21h16M7 21v-6h10v6M7 11h10M8 15V6M16 15V11M8 6h2' },
+    { id: 'pantheon', n: 'Panthéon', t: 'Panthéon', f: 'Built as a church and finished in 1790, then turned into a tomb for the nation’s great figures: Voltaire, Rousseau, Hugo, Marie Curie.', at: [165, 34, 807], o: [-1.05, .24, 220], w: [58, 800, 150, 40, 807], i: 'M4 21h16M5 21v-8h14v8M4 13l8-4 8 4M9 9a3 4 0 016 0M12 5V3M8 21v-8M12 21v-8M16 21v-8' },
+    { id: 'louvre', l: 1, n: 'Louvre', t: 'Pyramide du Louvre', f: 'I. M. Pei’s glass entrance opened in 1989 and shocked half the city. The museum closes on Tuesdays and stays open until 9 pm on Wednesdays and Fridays.', at: [-1223, 9, -344], o: [-1.2, .34, 150], w: [-1290, -326, -1223, 12, -344], i: 'M12 4l9 16H3zM12 4v16M7.500 12h9M5.200 16h13.600' },
+    { id: 'arts', l: 1, n: 'Pont des Arts', t: 'Pont des Arts', f: 'A footbridge between the Louvre and the Institut de France. Its million love-locks were removed in 2015 because of their weight.', at: [-985, 4, -131], o: [1.1, .4, 190], w: [-985, -131, -700, 8, -40], i: 'M2 12h20M3 12c2 5 5 5 6 0 1 5 5 5 6 0 1 5 5 5 6 0M4 12V8M12 12V8M20 12V8M2 8h20' },
+    { id: 'tuileries', l: 1, n: 'Tuileries', t: 'Jardin des Tuileries', f: 'The garden between the Louvre and the Place de la Concorde, on one straight line from the pyramid to the obelisk.', at: [-1850, 8, -318], o: [.7, .5, 330], w: [-1700, -318, -2410, 20, -318], i: 'M5 21v-5M5 16a3 3 0 110-6 3 3 0 010 6M19 21v-5M19 16a3 3 0 110-6 3 3 0 010 6M12 21V11M10 21l2-10 2 10' },
+    { id: 'concorde', l: 1, n: 'Concorde', t: 'Place de la Concorde', f: 'The pink obelisk is over 3,000 years old. It came from Luxor and has stood here since 1836.', at: [-2410, 11, -317], o: [.75, .3, 180], w: [-2352, -296, -2410, 14, -317], i: 'M10.500 21l.7-15L12 3l.8 3 .7 15zM8 21h8' },
+    { id: 'orsay', l: 1, n: 'Orsay', t: 'Musée d’Orsay', f: 'A railway station built for the 1900 World’s Fair, and since 1986 the home of Monet, Van Gogh and Degas.', at: [-1786, 14, 60], o: [2.7, .34, 250], w: [-1800, 6, -1784, 17, 50], i: 'M3 21V10h18v11zM12 17a3 3 0 100-6 3 3 0 000 6M12 14v-2M12 14h1.500M5 10V7h14v3' },
+    { id: 'invalides', l: 1, n: 'Invalides', t: 'Hôtel des Invalides', f: 'Louis XIV built it for wounded soldiers. Napoleon lies under the gilded dome.', at: [-2466, 42, 1001], o: [.95, .22, 250], w: [-2424, 1086, -2466, 52, 1001], i: 'M4 21h16M6 21v-6h12v6M8 15v-3h8v3M8 12a4 5 0 018 0M12 7V3M10 21v-3h4v3' },
+    { id: 'eiffel', l: 1, n: 'Tour Eiffel', t: 'Tour Eiffel', f: 'Built for the World’s Fair of 1889 and meant to stand for twenty years. With its antennas it now reaches 330 metres.', at: [-3811, 120, 1259], o: [.75, .13, 520], w: [-3612, 1326, -3811, 150, 1259], i: 'M12 2v4M12 6c-1 6-3 11-7 15M12 6c1 6 3 11 7 15M9 14h6M7.500 18c2-2 7-2 9 0' }
+  ],
+  life: {
+    grand: /^(Avenue des Champs|Boulevard|Avenue)/, organ: 'Orgue de Barbarie', pigeons: 'Pigeons',
+    vehicle: (e, q) => e.ref ? (q < .1 ? 'bus' : q < .24 ? 'taxi' : q < .27 ? 'vocho' : 'sedan') : q < .12 ? 'taxi' : q < .15 ? 'vocho' : 'sedan',
+    zones: [[-58, -24, 22, 44], [-1325, -415, -1125, -275], [-2220, -345, -1500, -292], [-2570, -425, -2260, -212], [-540, 950, -370, 1095], [-3880, 1190, -3745, 1325], [68, 772, 112, 845], [-345, 128, -285, 158], [-1080, -160, -890, -105]],
+    fixed: [['organ', -44, 34, 1.2], ['organ', -2120, -330, 0], ['organ', -330, 134, .4], ['globero', -1760, -306, 0], ['globero', -470, 1062, 1], ['globero', -3700, 1310, 2]],
+    sounds: [{ k: 'bell', name: 'Cloches', x: 40, z: 10, y: 56, c: '#ffe08a' }, ...[[-2410, -367], [-2410, -267], [-315, 163], [-446, 1031]].map(([x, z]) => ({ k: 'water', name: 'Fontaine', x, z, c: '#6fd3e0' }))],
+    flocks: [[-24, 14], [-1190, -300], [-2385, -300], [-462, 1056], [196, 6]], chairs: [0xb0342c, 0x1f4d38, 0x2f5f9e, 0xd9a93a, 0x7a2f3f],
+    models: M => {
+      const GL = 0x2b3a46, K = 0x17181a, W = (x, a, b) => [[-x, 0, a, .3, .7, .7, K], [x, 0, a, .3, .7, .7, K], [-x, 0, b, .3, .7, .7, K], [x, 0, b, .3, .7, .7, K]], L = (x, y, a, b) => [[-x, y, a, .4, .25, .12, 0xfff0c4, 'e'], [x, y, a, .4, .25, .12, 0xfff0c4, 'e'], [-x, y, -b, .4, .25, .12, 0xd3261c, 'e'], [x, y, -b, .4, .25, .12, 0xd3261c, 'e']];
+      return {
+        bus: M([[0, .4, 0, 2.5, 2.7, 11.4, 0xf1f2ee], [0, 1.35, 0, 2.56, 1.15, 10.6, GL], [0, .42, 0, 2.54, .5, 11.44, 0x4fb8a0], [0, 3.05, 0, 2.3, .12, 11, 0xdfe3df], [0, 1.35, 5.62, 2.2, 1.3, .3, GL], [0, 2.7, 5.7, 1.7, .32, .14, 0xffc04a, 'e'], ...W(1.1, 3.9, -3.6), ...L(.9, .7, 5.75, 5.7)]),
+        taxi: M([[0, .35, 0, 1.8, .6, 4.3, 0x26282c], [0, .95, -.25, 1.6, .55, 2.4, GL], [0, 1.45, -.25, 1.6, .12, 2.1, 0x26282c], [0, 1.57, -.1, .9, .24, .3, 0xffffff, 'e'], [-.3, 1.81, -.1, .16, .08, .2, 0x3ad06a, 'e'], [0, .3, 2.15, 1.7, .15, .12, 0x9aa0a4], ...W(.8, 1.35, -1.35), ...L(.6, .6, 2.15, 2.15)]),
+        metro: M([[-1.6, 0, 2, .12, 1.1, 4.2, 0x2f6b4c], [1.6, 0, 2, .12, 1.1, 4.2, 0x2f6b4c], [0, 0, 4.05, 3.3, 1.1, .12, 0x2f6b4c], [0, .02, 2, 3, .04, 4, 0x15171a], [0, .06, .5, 3, .05, .5, 0x8d877e], [0, .05, 1.1, 3, .04, .4, 0x6d6861], [-1.6, 0, 0, .16, 3.6, .16, 0x2f6b4c], [1.6, 0, 0, .16, 3.6, .16, 0x2f6b4c], [-1.6, 3.5, .15, .34, .4, .4, 0xf08a3c, 'e'], [1.6, 3.5, .15, .34, .4, .4, 0xf08a3c, 'e'], [0, 2.8, 0, 3, .62, .12, 0xe9d9a0], [0, 3, .07, 2.2, .2, .03, 0x2f6b4c]]),
+        vocho: M([[0, .4, 0, 1.5, .5, 3.6, 0xffffff, 'p'], [0, .85, 1, 1.1, .35, 1.3, 0xffffff, 'p'], [0, .9, -.35, 1.35, .6, 1.9, GL], [0, 1.45, -.35, 1.25, .18, 1.7, 0xffffff, 'p'], [0, .85, -1.45, 1.2, .3, .7, 0xffffff, 'p'], [-.72, .4, 1.15, .36, .45, .95, 0xffffff, 'p'], [.72, .4, 1.15, .36, .45, .95, 0xffffff, 'p'], [-.62, .95, 1.6, .24, .24, .2, 0xfff0c4, 'e'], [.62, .95, 1.6, .24, .24, .2, 0xfff0c4, 'e'], ...W(.7, 1.15, -1.15)])
+      };
+    }
+  }
+};
