@@ -1,5 +1,6 @@
-/* People you can talk to. Only active when another page embeds the city with ?embed=1 and
-   supplies them. The two pages talk with postMessage, on the same origin only:
+/* People you can talk to. They come from one of two places: talk.js, when the page has its own
+   prepared dialogues, or another page that embeds the city with ?embed=1 and supplies them.
+   In that case the two pages talk with postMessage, on the same origin only:
 
    from the host:  { source: 'city-host', type: 'people', people: [{ id, name, role, place, look, x, z, facing }], open: [ids] }
                    { type: 'go', id }            walk up to someone
@@ -7,8 +8,8 @@
    to the host:    { source: 'voxel-city', type: 'ready' | 'talk' | 'place', ... } */
 (function () {
   'use strict';
-  const C = window.CDMX; if (!C.scene || !/[?&]embed=1\b/.test(location.search) || parent === window) return;
-  const S = C.state, body = document.body, send = (type, d) => parent.postMessage({ source: 'voxel-city', type, ...d }, location.origin); body.classList.add('embed');
+  const C = window.CDMX, embed = /[?&]embed=1\b/.test(location.search) && parent !== window; if (!C.scene || !embed && !window.CITYTALK) return;
+  const S = C.state, body = document.body, send = (type, d) => embed ? parent.postMessage({ source: 'voxel-city', type, ...d }, location.origin) : C.onPeople && C.onPeople(type, d || {}); if (embed) body.classList.add('embed');
   const SK = 0xb98260, HR = 0x221a17;
   const person = (o) => [[-.13, 0, 0, .21, .82, .23, o.legs], [.13, 0, 0, .21, .82, .23, o.legs], [0, .8, 0, .54, .64, .32, o.top], [-.34, .86, .02, .15, .56, .21, o.top], [.34, .86, .02, .15, .56, .21, o.top], [-.34, .78, .02, .14, .12, .18, SK], [.34, .78, .02, .14, .12, .18, SK],
     [0, 1.46, 0, .32, .32, .32, SK], [-.07, 1.61, .165, .05, .05, .02, 0x1a1412], [.07, 1.61, .165, .05, .05, .02, 0x1a1412], [0, 1.52, .165, .1, .025, .02, 0x8a4a3c], [0, 1.72, -.02, .36, .13, .36, o.hair], [0, 1.5, -.17, .34, .26, .07, o.hair]];
@@ -48,7 +49,8 @@
     C.go('walk', q => { q.x = p.x + Math.sin(p.f) * 3.3; q.z = p.z - Math.cos(p.f) * 3.3; q.y = 0; q.yaw = p.f + Math.PI; q.pitch = thenTalk ? -.36 : -.05; }, 3); arrive = thenTalk ? p : null;
   }
   function setTalking(id) { talking = P.find(p => p.id === id) || null; S.frozen = !!talking; body.classList.toggle('talking', !!talking); if (talking) { arrive = null; if (document.pointerLockElement) document.exitPointerLock(); } else if (S.mode === 'walk') S.pitch = -.05; }
-  addEventListener('message', e => {
+  C.people = { set: setPeople, talking: setTalking, go: id => { const p = P.find(q => q.id === id); if (p) go(p, true); } };
+  if (embed) addEventListener('message', e => {
     if (e.source !== parent || e.origin !== location.origin || !e.data || e.data.source !== 'city-host') return; const m = e.data;
     if (m.type === 'people' && Array.isArray(m.people)) { setPeople(m.people, m.open || []); catchUp(); } else if (m.type === 'go') { const p = P.find(q => q.id === m.id); if (p) go(p, !!m.talk); else early = m; } /* asked for before the people arrived */ else if (m.type === 'talking') setTalking(m.id);
   });

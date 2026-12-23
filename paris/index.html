@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <title>Voxel Paris</title>
 <meta name="description" content="An explorable voxel (Minecraft-like) 3D model of central Paris on its real street map, from Notre-Dame to the Eiffel Tower. Walk, fly or orbit landmarks picked from a metro-style line, get directions on foot, by Metro and RER, and change the time of day.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Monoton&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--pink:#b8324a;--ink:#fff;--panel:rgba(22,27,52,.82);--rule:rgba(255,255,255,.18)}
+:root{color-scheme:dark;--sheet:#171c38;--pink:#b8324a;--ink:#fff;--panel:rgba(22,27,52,.82);--rule:rgba(255,255,255,.18)}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0;overflow:hidden;background:#b9c4cf;color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif}
 [hidden]{display:none!important}
@@ -59,8 +59,8 @@ body:not(.in) #top,body:not(.in) #map{visibility:hidden}
 .in #hint{opacity:1}.in #hint.off{opacity:0}
 
 #bar2{position:fixed;left:0;right:0;bottom:0;background:var(--panel);padding:0 0 6px}
-#lines{display:flex;gap:6px;padding:8px 14px 0}
-#lines button{min-height:44px;padding:0 16px;border-radius:10px;font-size:15px;background:rgba(255,255,255,.1)}
+#lines{display:flex;gap:6px;padding:8px 14px 0;overflow-x:auto;scrollbar-width:none}#lines::-webkit-scrollbar{display:none}
+#lines button{flex:none;white-space:nowrap;min-height:44px;padding:0 16px;border-radius:10px;font-size:15px;background:rgba(255,255,255,.1)}
 #lines button[aria-pressed=true]{background:var(--lc)}
 #line{display:flex;position:relative;overflow-x:auto;scrollbar-width:none;padding:0 10px;justify-content:safe center}
 #line::-webkit-scrollbar{display:none}
@@ -113,20 +113,10 @@ i.wk{background:radial-gradient(circle,#ff2d8f 0 4px,transparent 5px) 0 0/11.3px
 @media (max-width:760px){
   #intro{top:max(9vh,60px)}
   #intro p{max-width:30ch}
-  #top{left:10px;right:10px;top:10px;gap:6px;justify-content:space-between;max-width:none}
-  #modes{order:1}#dir{order:2;padding:0 15px}#day{order:3}#tour{order:4}#sound{order:5}
-  #modes button,#tour,#sound{padding:0 11px}
-  #time{width:92px}#day{gap:6px;padding:0 10px}
-  #cap{left:10px;bottom:182px;width:calc(100vw - 148px);padding:10px 14px}
-  #cap h2{font-size:18px}#cap p{font-size:13px;line-height:1.35}
-  #map{right:10px;bottom:182px;width:118px;padding:7px 8px}
-  #radar{width:102px;height:102px}
-  #hint{top:132px;width:max-content}
-  #credit{bottom:160px;right:10px}
   #go{left:0;right:0;bottom:0;width:100%;max-height:78%;border-radius:18px 18px 0 0;padding:14px 16px max(16px,env(safe-area-inset-bottom,0px))}
   #total{font-size:26px}
 }
-@media (max-height:560px){#cap p,#map b,#step{display:none}#cap,#map{bottom:162px}#intro{top:70px}#intro h1{font-size:60px}}
+@media (max-height:560px){#intro{top:70px}#intro h1{font-size:60px}}
 @media (max-width:760px),(max-height:620px){.embed #map,.embed #cap,.embed #hint{display:none}.embed #credit{font-size:13px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -177,5 +167,6 @@ i.wk{background:radial-gradient(circle,#ff2d8f 0 4px,transparent 5px) 0 0/11.3px
 <script src="src/people.js"></script>
 <script src="src/sound.js"></script>
 <script src="src/ui.js"></script>
+<script src="src/phone.js"></script>
 </body>
 </html>

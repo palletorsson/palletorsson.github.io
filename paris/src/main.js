@@ -148,7 +148,7 @@ gl_FragColor=vec4(c,1.);
   }
 
   // ------------------------------------------------------------------ workers
-  const src = `(${VoxelKit})();(${CityLandmarks})();(${CityWorker})();`, url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+  const src = `(${VoxelKit})();(${CityLandmarks})();${window.CityExtra ? `(${window.CityExtra})();` : ''}(${CityWorker})();`, url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
   const nw = clamp((navigator.hardwareConcurrency || 4) - 2, 2, touch ? 2 : 5), pool = [], jobs = new Map(); let jid = 0;
   const post = (w, m, cb) => { m.id = ++jid; w.busy++; jobs.set(m.id, cb); w.postMessage(m); };
   for (let i = 0; i < nw; i++) { const w = new Worker(url); w.busy = 0; w.onmessage = e => { w.busy--; const f = jobs.get(e.data.id); jobs.delete(e.data.id); f(e.data); pump(); }; w.onerror = e => { console.error('worker', e.message, e.lineno); }; w.postMessage({ city: window.CITY }); pool.push(w); }
@@ -213,7 +213,7 @@ gl_FragColor=vec4(c,1.);
     }
   }
   // ------------------------------------------------------------------ landmarks
-  VoxelKit(); CityLandmarks(); const LM = window.LANDMARKS.map(o => ({ ...o, mesh: [], cur: -1 })), lmq = []; C.LM = LM;
+  VoxelKit(); CityLandmarks(); if (window.CityExtra) window.CityExtra(); /* a private copy's own models */ const LM = window.LANDMARKS.map(o => ({ ...o, mesh: [], cur: -1 })), lmq = []; C.LM = LM;
   function queueLandmarks() {
   LM.forEach((o, i) => lmq.push(w => post(w, { landmark: i }, m => {
     m.lods.forEach((l, k) => { const s = l.v; o.mesh[k] = solid(geom(l, [o.w / 2 / s, o.h / 2 / s, o.d / 2 / s, Math.hypot(o.w, o.h, o.d) / 2 / s + 2]), vox, o.cx - o.w / 2, (o.y || 0) - s, o.cz - o.d / 2, s); const M = o.mesh[k]; M.visible = false; if (o.rot) { const c = Math.cos(o.rot), q = Math.sin(o.rot); M.rotation.y = o.rot; M.position.x = o.cx - (o.w * c + o.d * q) / 2; M.position.z = o.cz - (-o.w * q + o.d * c) / 2; M.updateMatrix(); } });

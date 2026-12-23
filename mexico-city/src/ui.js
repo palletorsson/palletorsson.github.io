@@ -47,7 +47,7 @@
     if (mode === 'walk') C.go('walk', q => { const [y, p] = deg(s.w); q.x = s.w[0]; q.z = s.w[1]; q.y = s.id === 'castillo' ? 46.5 : 0; q.yaw = y; q.pitch = clamp(p, -.2, .42); }, dur);
     else C.go('orbit', q => { Object.assign(q.o, { x: s.at[0], y: s.at[1], z: s.at[2], yaw: s.o[0], pitch: s.o[1], dist: s.o[2] * (innerWidth < innerHeight ? 1.45 : 1) }); q.auto = !C.still; }, dur);
   }
-  C.visit = visit; C.ST = ST; C.begin = () => { start(); started = 2; };
+  C.visit = visit; C.ST = ST; C.showLine = showLine; C.begin = () => { start(); started = 2; };
   line.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; stopTour(); start(); visit(+b.dataset.i, S.mode === 'walk' ? 'walk' : 'orbit'); });
   // nearest landmark while walking or flying
   setInterval(() => { if (S.mode === 'orbit' || S.mode === 'ride' || S.swoop || !started) return; let b = -1, bd = 1e9; ST.forEach((s, i) => { const d = Math.min(Math.hypot(S.x - s.at[0], S.z - s.at[2]), Math.hypot(S.x - s.w[0], S.z - s.w[1])); if (d < bd) { bd = d; b = i; } }); if (bd < 150) caption(b); }, 500);

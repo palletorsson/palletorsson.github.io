@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <title>Voxel Mexico City</title>
 <meta name="description" content="An explorable voxel (Minecraft-like) 3D model of Mexico City on its real street map: the Zócalo, Reforma, Chapultepec and Coyoacán with the Casa Azul. Walk, fly or orbit landmarks picked from a metro-style line, get directions on foot and by Metro between them and ride along the route, change the time of day, and follow a sound map. Works on phones. Three.js city walk, also: voxel CDMX, block city, virtual tour.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Monoton&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--pink:#e0257c;--ink:#fff;--panel:rgba(38,16,32,.78);--rule:rgba(255,255,255,.18)}
+:root{color-scheme:dark;--sheet:#2a1022;--pink:#e0257c;--ink:#fff;--panel:rgba(38,16,32,.78);--rule:rgba(255,255,255,.18)}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0;overflow:hidden;background:#d9b08c;color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif}
 [hidden]{display:none!important}
@@ -113,20 +113,10 @@ i.wk{background:radial-gradient(circle,#ff2d8f 0 4px,transparent 5px) 0 0/11.3px
 @media (max-width:760px){
   #intro{top:max(9vh,60px)}
   #intro p{max-width:30ch}
-  #top{left:10px;right:10px;top:10px;gap:6px;justify-content:space-between;max-width:none}
-  #modes{order:1}#dir{order:2;padding:0 15px}#day{order:3}#tour{order:4}#sound{order:5}
-  #modes button,#tour,#sound{padding:0 11px}
-  #time{width:92px}#day{gap:6px;padding:0 10px}
-  #cap{left:10px;bottom:182px;width:calc(100vw - 148px);padding:10px 14px}
-  #cap h2{font-size:18px}#cap p{font-size:13px;line-height:1.35}
-  #map{right:10px;bottom:182px;width:118px;padding:7px 8px}
-  #radar{width:102px;height:102px}
-  #hint{top:132px;width:max-content}
-  #credit{bottom:160px;right:10px}
   #go{left:0;right:0;bottom:0;width:100%;max-height:78%;border-radius:18px 18px 0 0;padding:14px 16px max(16px,env(safe-area-inset-bottom,0px))}
   #total{font-size:26px}
 }
-@media (max-height:560px){#cap p,#map b,#step{display:none}#cap,#map{bottom:162px}#intro{top:70px}#intro h1{font-size:60px}}
+@media (max-height:560px){#intro{top:70px}#intro h1{font-size:60px}}
 @media (max-width:760px),(max-height:620px){.embed #map,.embed #cap,.embed #hint{display:none}.embed #credit{font-size:13px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -177,5 +167,6 @@ i.wk{background:radial-gradient(circle,#ff2d8f 0 4px,transparent 5px) 0 0/11.3px
 <script src="src/people.js"></script>
 <script src="src/sound.js"></script>
 <script src="src/ui.js"></script>
+<script src="src/phone.js"></script>
 </body>
 </html>

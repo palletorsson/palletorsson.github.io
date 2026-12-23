@@ -12,7 +12,7 @@
 
   // ------------------------------------------------------------------ Metro
   const ST = [], byName = {};
-  for (const l of METRO) l.s.forEach(([n, la, lo], i) => { const q = { i: ST.length, n, l, k: i, ...C.toWorld(la, lo), adj: [] }; if (i) { const p = ST[ST.length - 1], dx = (lo - l.s[i - 1][2]) * MX, dz = (la - l.s[i - 1][1]) * MY, m = Math.hypot(dx, dz) / 1000 / 40 * 60 + .5; p.adj.push([q.i, m]); q.adj.push([p.i, m]); } ST.push(q); (byName[n] ||= []).push(q); });
+  for (const l of METRO) l.s.forEach(([n, la, lo], i) => { const q = { i: ST.length, n, l, k: i, ...C.toWorld(la, lo), adj: [] }; if (i) { const p = ST[ST.length - 1], dx = (lo - l.s[i - 1][2]) * MX, dz = (la - l.s[i - 1][1]) * MY, m = Math.hypot(dx, dz) / 1000 / (l.id === 'TL' ? 24 : 40) * 60 + .5; /* the light rail stops at street crossings */ p.adj.push([q.i, m]); q.adj.push([p.i, m]); } ST.push(q); (byName[n] ||= []).push(q); });
   for (const n in byName) for (const a of byName[n]) for (const b of byName[n]) if (a !== b) a.adj.push([b.i, 5.5]);
 
   for (const [a, b] of CC.sameStation || []) for (const p of byName[a] || []) for (const q of byName[b] || []) { p.adj.push([q.i, 6.5]); q.adj.push([p.i, 6.5]); }
@@ -21,7 +21,7 @@
   let G = null;
   const pt = (e, s) => { let u = s; const p = e.p; for (let i = 0; i + 3 < p.length; i += 2) { const L = Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]); if (u <= L || i + 5 >= p.length) { const t = L ? Math.min(1, u / L) : 0; return [p[i] + (p[i + 2] - p[i]) * t, p[i + 1] + (p[i + 3] - p[i + 1]) * t]; } u -= L; } return [p[0], p[1]]; };
   function build(places) {
-    const E = C.graph.E.filter(e => e.c > 0), cuts = E.map(e => [0, e.L]), links = [], H = new Map(), K = 40, sg = [], key = (x, z) => Math.floor(x / K) * 100003 + Math.floor(z / K);
+    const E = C.graph.E.filter(e => e.c > 0 && !e.shut), cuts = E.map(e => [0, e.L]), links = [], H = new Map(), K = 40, sg = [], key = (x, z) => Math.floor(x / K) * 100003 + Math.floor(z / K);
     E.forEach((e, ei) => { let u = 0; for (let i = 0; i + 3 < e.p.length; i += 2) { const [ax, az, bx, bz] = [e.p[i], e.p[i + 1], e.p[i + 2], e.p[i + 3]], L = Math.hypot(bx - ax, bz - az); if (!L) continue; const s = { e: ei, ax, az, dx: (bx - ax) / L, dz: (bz - az) / L, L, u }, done = new Set(); for (let t = 0; t <= L + 10; t += 10) { const k = key(ax + s.dx * Math.min(t, L), az + s.dz * Math.min(t, L)); if (!done.has(k)) { done.add(k); if (!H.has(k)) H.set(k, []); H.get(k).push(sg.length); } } sg.push(s); u += L; } });
     const near = (x, z, r, f) => { const seen = new Set(); for (let a = -r; a <= r; a += Math.min(K, r)) for (let b = -r; b <= r; b += Math.min(K, r)) for (const q of H.get(key(x + a, z + b)) || []) if (!seen.has(q)) { seen.add(q); const s = sg[q], t = Math.max(0, Math.min(s.L, (x - s.ax) * s.dx + (z - s.az) * s.dz)), d = Math.hypot(x - s.ax - s.dx * t, z - s.az - s.dz * t); if (d <= r) f(s, t, d); } };
     const link = (a, sa, b, sb, d) => { cuts[a].push(sa); cuts[b].push(sb); links.push([a, sa, b, sb, d]); };
@@ -64,7 +64,7 @@
     if (end) opt.push({ t: best, end }); if (!opt.length) return null; opt.sort((x, y) => x.t - y.t); const o = opt[0];
     if (!o.end) return { min: o.t, legs: [walk(A, b.node, b.n)] };
     const ch = []; for (let u = end.i; u >= 0; u = from[u]) ch.push(ST[u]); ch.reverse(); while (ch.length > 1 && ch[0].n === ch[1].n) ch.shift(); while (ch.length > 1 && ch[ch.length - 1].n === ch[ch.length - 2].n) ch.pop();
-    const legs = [walk(A, ch[0].node, (CC.metroWord || 'Metro') + ' ' + ch[0].n)]; let i = 0;
+    const legs = [walk(A, ch[0].node, (ch[0].l.id === 'TL' ? 'light rail' : CC.metroWord || 'Metro') + ' ' + ch[0].n)]; let i = 0;
     while (i < ch.length - 1) { let j = i; while (j + 1 < ch.length && ch[j + 1].l === ch[i].l) j++; if (j > i) { const l = ch[i].l, up = ch[i + 1].k > ch[i].k; let m = 0; for (let k = i; k < j; k++) m += ch[k].adj.find(q => q[0] === ch[k + 1].i)[1]; legs.push({ k: 'metro', line: l.id, c: l.c, from: ch[i].n, to: ch[j].n, stops: j - i, toward: (up ? l.s[l.s.length - 1] : l.s[0])[0], min: Math.round(m), change: i > 0, P: ch.slice(i, j + 1).map(q => [q.x, q.z]), names: ch.slice(i, j + 1).map(q => q.n) }); } i = j + 1; }
     legs.push(walk(B, ch[ch.length - 1].node, b.n, true)); return { min: o.t, legs };
   };

@@ -80,7 +80,7 @@
   for (const r of D.roads) {
     const p = un(r[7]), e = { c: r[0], hw: r[1] / 20, lanes: r[2], one: r[3], name: D.names[r[4]], p, L: 0, i: E.length }; e.ref = (LF.grand || /Reforma/).test(e.name); e.mad = /Madero/.test(e.name);
     for (let i = 0; i + 3 < p.length; i += 2) e.L += Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]); if (e.L < 3) continue;
-    e.a = p[0].toFixed(1) + ',' + p[1].toFixed(1); e.b = p[p.length - 2].toFixed(1) + ',' + p[p.length - 1].toFixed(1); e.i = E.length; E.push(e);
+    e.a = p[0].toFixed(1) + ',' + p[1].toFixed(1); e.b = p[p.length - 2].toFixed(1) + ',' + p[p.length - 1].toFixed(1); e.i = E.length; if (r[8]) e.shut = 1; E.push(e);
     for (const k of [e.a, e.b]) { if (!node.has(k)) node.set(k, []); node.get(k).push(e); }
   }
   const cellE = new Map(), CK = 60, ck = (x, z) => Math.floor(x / CK) * 10007 + Math.floor(z / CK);
