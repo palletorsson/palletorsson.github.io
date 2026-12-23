@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Voxel Mexico City, log in</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1, viewport-fit=cover">
+<style>
+:root{color-scheme:light}*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;padding:20px;background:linear-gradient(#6f9fd6,#f0c9a0 72%,#c98b6a);color:#1c1420;font:17px/1.45 Rubik,system-ui,sans-serif}
+form{width:min(400px,100%);background:#fff;border-radius:20px;padding:26px 24px 24px}
+h1{margin:0 0 4px;font-size:26px;line-height:1.15}p{margin:0 0 18px;color:#4a3f50}
+label{display:block;font-weight:600;margin:14px 0 6px}
+input:not([type=checkbox]){width:100%;min-height:52px;padding:0 14px;font:inherit;color:inherit;background:#fff;border:2px solid #b8abb6;border-radius:12px}
+.keep{display:flex;gap:10px;align-items:center;font-weight:400;min-height:44px}.keep input{width:22px;height:22px;accent-color:#b81563}
+button{width:100%;min-height:54px;margin-top:10px;border:0;border-radius:12px;background:#c91b6c;color:#fff;font:600 18px Rubik,system-ui,sans-serif;cursor:pointer}
+button:disabled{opacity:.65}:focus-visible{outline:3px solid #2468c8;outline-offset:2px}
+#msg{min-height:1.5em;margin:12px 0 0;color:#8a1212;font-weight:500}#msg.ok{color:#4a3f50}a{color:#1f5fb4}
+</style>
+</head>
+<body>
+<form id="login">
+  <h1>Log in</h1>
+  <p>Some places in this city are only for the people who live there.</p>
+  <label for="name">Name</label><input id="name" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+  <label for="pass">Password</label><input id="pass" name="password" type="password" autocomplete="current-password" required>
+  <label class="keep"><input id="keep" type="checkbox"> Stay logged in on this device</label>
+  <button id="go" type="submit">Log in</button>
+  <p id="msg" role="alert"></p>
+  <a href="../">Back to the public city</a>
+</form>
+<script>
+/* The private places are encrypted (AES-256, with a key made from the name and password), so the
+   file next to this page is unreadable without them. Nothing typed here leaves the device. */
+(async function () {
+  'use strict';
+  const $ = i => document.getElementById(i), KEY = 'voxel-private-key', msg = (t, ok) => { $('msg').textContent = t; $('msg').className = ok ? 'ok' : ''; }, norm = s => s.toLowerCase().replace(/[\s-]+/g, '');
+  const store = { get() { try { return localStorage.getItem(KEY) || sessionStorage.getItem(KEY); } catch (_) { return null; } }, set(v, keep) { try { (keep ? localStorage : sessionStorage).setItem(KEY, v); } catch (_) { } }, clear() { try { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); } catch (_) { } } };
+  const b64 = u => btoa(String.fromCharCode(...u)), un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  let file; const load = async () => file || (file = new Uint8Array(await (await fetch('places.bin', { cache: 'no-cache' })).arrayBuffer()));
+  const derive = async (name, pass) => { const d = await load(), n = new DataView(d.buffer).getUint32(0), base = await crypto.subtle.importKey('raw', new TextEncoder().encode(norm(name) + '\n' + norm(pass)), 'PBKDF2', false, ['deriveBits']); return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: d.slice(4, 20), iterations: n }, base, 256)); };
+  async function open(raw) { // throws when the key is wrong
+    const d = await load(), k = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']), z = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.slice(20, 32) }, k, d.slice(32));
+    return JSON.parse(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+  }
+  async function show(p) { // turn this page into the private city: the unlocked html, then its scripts in order
+    const doc = new DOMParser().parseFromString(p.html, 'text/html'), scripts = [...doc.querySelectorAll('script')]; scripts.forEach(s => s.remove());
+    document.head.querySelectorAll('style').forEach(s => s.remove()); document.head.append(...doc.head.querySelectorAll('style,link')); document.title = doc.title; document.body.replaceWith(document.importNode(doc.body, true));
+    const out = Object.assign(document.createElement('button'), { className: 'big', type: 'button', textContent: 'Log out' }); out.addEventListener('click', () => { store.clear(); location.href = '../'; }); $('enter').append(out);
+    for (const s of scripts) { const src = s.getAttribute('src'), e = document.createElement('script'); if (p.files[src]) { e.textContent = p.files[src]; document.body.append(e); } else await new Promise((ok, no) => { e.src = /^https:/.test(src) ? src : '../' + src; e.onload = ok; e.onerror = () => no(new Error('network')); document.body.append(e); }); }
+  }
+  if (!window.crypto || !crypto.subtle || !window.DecompressionStream) { msg('This browser is too old to unlock the page. Please update it.'); $('go').disabled = true; return; }
+  const saved = store.get(); if (saved) { msg('Unlocking…', true); let p; try { p = await open(un64(saved)); } catch (_) { store.clear(); msg(''); } if (p) { await show(p); return; } }
+  $('login').addEventListener('submit', async e => {
+    e.preventDefault(); $('go').disabled = true; msg('Checking…', true); let p, raw;
+    try { await load(); } catch (_) { msg('Could not reach the page. Check the connection and try again.'); $('go').disabled = false; return; }
+    try { raw = await derive($('name').value, $('pass').value); p = await open(raw); } catch (_) { msg('Wrong name or password.'); $('go').disabled = false; $('pass').select(); return; }
+    store.set(b64(raw), $('keep').checked); await show(p);
+  });
+})();
+</script>
+</body>
+</html>

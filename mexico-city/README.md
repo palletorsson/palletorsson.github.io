@@ -13,6 +13,7 @@ Serve the folder with any static server, such as `python3 -m http.server`. There
 - `src/phone.js` is the compact menu for small screens
 - `src/people.js` adds people to talk to, when another page embeds the city and supplies them
 - `src/route.js` finds routes; `node tools/check-routes.js` tests it
+- `private/` is a login page for places that are not public. They are encrypted, and unreadable without the password
 - `tools/` rebuilds `data/` from OpenStreetMap extracts
 
 Streets, stations and mapped footprints are real. Gaps are filled with invented buildings, and travel
