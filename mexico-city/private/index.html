@@ -39,10 +39,10 @@ button:disabled{opacity:.65}:focus-visible{outline:3px solid #2468c8;outline-off
   const $ = i => document.getElementById(i), KEY = 'voxel-private-key', msg = (t, ok) => { $('msg').textContent = t; $('msg').className = ok ? 'ok' : ''; }, norm = s => s.toLowerCase().replace(/[\s-]+/g, '');
   const store = { get() { try { return localStorage.getItem(KEY) || sessionStorage.getItem(KEY); } catch (_) { return null; } }, set(v, keep) { try { (keep ? localStorage : sessionStorage).setItem(KEY, v); } catch (_) { } }, clear() { try { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); } catch (_) { } } };
   const b64 = u => btoa(String.fromCharCode(...u)), un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-  let file; const load = async () => file || (file = new Uint8Array(await (await fetch('places.bin', { cache: 'no-cache' })).arrayBuffer()));
-  const derive = async (name, pass) => { const d = await load(), n = new DataView(d.buffer).getUint32(0), base = await crypto.subtle.importKey('raw', new TextEncoder().encode(norm(name) + '\n' + norm(pass)), 'PBKDF2', false, ['deriveBits']); return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: d.slice(4, 20), iterations: n }, base, 256)); };
-  async function open(raw) { // throws when the key is wrong
-    const d = await load(), k = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']), z = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.slice(20, 32) }, k, d.slice(32));
+  const files = {}, FILES = ['places.bin', 'demo.bin'], load = async (f = FILES[0]) => { if (files[f]) return files[f]; const r = await fetch(f, { cache: 'no-cache' }); if (!r.ok) throw new Error('network'); return files[f] = new Uint8Array(await r.arrayBuffer()); };
+  const derive = async (name, pass, f) => { const d = await load(f), n = new DataView(d.buffer).getUint32(0), base = await crypto.subtle.importKey('raw', new TextEncoder().encode(norm(name) + '\n' + norm(pass)), 'PBKDF2', false, ['deriveBits']); return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: d.slice(4, 20), iterations: n }, base, 256)); };
+  async function open(raw, f) { // throws when the key is wrong
+    const d = await load(f), k = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']), z = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.slice(20, 32) }, k, d.slice(32));
     return JSON.parse(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
   }
   async function show(p) { // turn this page into the private city: the unlocked html, then its scripts in order
@@ -60,11 +60,11 @@ button:disabled{opacity:.65}:focus-visible{outline:3px solid #2468c8;outline-off
     try { p = await open(raw); } catch (_) { msg('This link no longer works. Ask for a new one.'); } $('go').disabled = false;
     if (p) { store.set(b64(raw), true); await show(p); return; }
   }
-  const saved = !link && store.get(); if (saved) { msg('Unlocking…', true); let p; try { p = await open(un64(saved)); } catch (_) { store.clear(); msg(''); } if (p) { await show(p); return; } }
+  const saved = !link && store.get(); if (saved) { msg('Unlocking…', true); let p; for (const f of FILES) if (!p) try { p = await open(un64(saved), f); } catch (_) { } if (!p) { store.clear(); msg(''); } if (p) { await show(p); return; } }
   $('login').addEventListener('submit', async e => {
     e.preventDefault(); $('go').disabled = true; msg('Checking…', true); let p, raw;
     try { await load(); } catch (_) { msg('Could not reach the page. Check the connection and try again.'); $('go').disabled = false; return; }
-    try { raw = await derive($('name').value, $('pass').value); p = await open(raw); } catch (_) { msg('Wrong name or password.'); $('go').disabled = false; $('pass').select(); return; }
+    for (const f of FILES) if (!p) try { raw = await derive($('name').value, $('pass').value, f); p = await open(raw, f); } catch (_) { } if (!p) { msg('Wrong name or password.'); $('go').disabled = false; $('pass').select(); return; }
     store.set(b64(raw), $('keep').checked); await show(p);
   });
 })();
