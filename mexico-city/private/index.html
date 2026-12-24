@@ -18,16 +18,22 @@ input:not([type=checkbox]){width:100%;min-height:52px;padding:0 14px;font:inheri
 button{width:100%;min-height:54px;margin-top:10px;border:0;border-radius:12px;background:#c91b6c;color:#fff;font:600 18px Rubik,system-ui,sans-serif;cursor:pointer}
 button:disabled{opacity:.65}:focus-visible{outline:3px solid #2468c8;outline-offset:2px}
 #msg{min-height:1.5em;margin:12px 0 0;color:#8a1212;font-weight:500}#msg.ok{color:#4a3f50}a{color:#1f5fb4}
+body.gift{background:radial-gradient(ellipse at 50% 120%,#386963,transparent 75%),#102939}
+.gift form{box-shadow:0 12px 42px #04192155}
+.gift h1{font-size:30px;color:#114437;margin-bottom:8px}
+.gift h1::before{content:'✦';color:#b86f15;margin-right:8px}
+.gift button{margin-top:24px;background:#a62248}
+.gift .keep{display:none}
 </style>
 </head>
 <body>
-<form id="login">
+<form id="login" method="post">
   <h1>Log in</h1>
   <p>Some places in this city are only for the people who live there.</p>
   <label for="name">Name</label><input id="name" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
   <label for="pass">Password</label><input id="pass" name="password" type="password" autocomplete="current-password" required>
   <label class="keep"><input id="keep" type="checkbox"> Stay logged in on this device</label>
-  <button id="go" type="submit">Log in</button>
+  <button id="go" type="submit" disabled>Log in</button>
   <p id="msg" role="alert"></p>
   <a href="../">Back to the public city</a>
 </form>
@@ -40,31 +46,90 @@ button:disabled{opacity:.65}:focus-visible{outline:3px solid #2468c8;outline-off
   const store = { get() { try { return localStorage.getItem(KEY) || sessionStorage.getItem(KEY); } catch (_) { return null; } }, set(v, keep) { try { (keep ? localStorage : sessionStorage).setItem(KEY, v); } catch (_) { } }, clear() { try { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); } catch (_) { } } };
   const b64 = u => btoa(String.fromCharCode(...u)), un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const files = {}, FILES = ['places.bin', 'demo.bin'], load = async (f = FILES[0]) => { if (files[f]) return files[f]; const r = await fetch(f, { cache: 'no-cache' }); if (!r.ok) throw new Error('network'); return files[f] = new Uint8Array(await r.arrayBuffer()); };
-  const derive = async (name, pass, f) => { const d = await load(f), n = new DataView(d.buffer).getUint32(0), base = await crypto.subtle.importKey('raw', new TextEncoder().encode(norm(name) + '\n' + norm(pass)), 'PBKDF2', false, ['deriveBits']); return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: d.slice(4, 20), iterations: n }, base, 256)); };
+  const fromUrl = s => un64(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4));
+  async function derive(name, pass, salt, iterations) {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(norm(name) + '\n' + norm(pass)), 'PBKDF2', false, ['deriveBits']);
+    return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, base, 256));
+  }
+  async function decrypt(raw, iv, data) {
+    const k = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+    return crypto.subtle.decrypt({ name: 'AES-GCM', iv }, k, data);
+  }
   async function open(raw, f) { // throws when the key is wrong
-    const d = await load(f), k = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']), z = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.slice(20, 32) }, k, d.slice(32));
+    const d = await load(f), z = await decrypt(raw, d.slice(20, 32), d.slice(32));
     return JSON.parse(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
   }
-  async function show(p) { // turn this page into the private city: the unlocked html, then its scripts in order
+  async function show(p, gift = false) { // turn this page into the private city: the unlocked html, then its scripts in order
     const doc = new DOMParser().parseFromString(p.html, 'text/html'), scripts = [...doc.querySelectorAll('script')]; scripts.forEach(s => s.remove());
     document.head.querySelectorAll('style').forEach(s => s.remove()); document.head.append(...doc.head.querySelectorAll('style,link')); document.title = doc.title; document.body.replaceWith(document.importNode(doc.body, true));
-    const out = Object.assign(document.createElement('button'), { className: 'big', type: 'button', textContent: 'Log out' }); out.addEventListener('click', () => { store.clear(); location.href = '../'; }); $('enter').append(out);
+    if (gift) {
+      history.replaceState(null, '', '?gift#home'); // the city opens this stop when its tiles are ready
+      const out = Object.assign(document.createElement('button'), { id: 'exitGift', className: 'panel', type: 'button', textContent: 'Close gift' });
+      out.addEventListener('click', () => location.replace('../'));
+      $('top').append(out);
+      const style = document.createElement('style');
+      style.textContent = `#exitGift{min-height:48px;padding:0 16px}
+        @media (max-width:760px),(max-height:520px){#exitGift{display:none}.more #exitGift{display:block;order:5;flex:1;white-space:nowrap}}`;
+      document.head.append(style);
+    } else {
+      const out = Object.assign(document.createElement('button'), { className: 'big', type: 'button', textContent: 'Log out' }); out.addEventListener('click', () => { store.clear(); location.href = '../'; }); $('enter').append(out);
+    }
     for (const s of scripts) { const src = s.getAttribute('src'), e = document.createElement('script'); if (p.files[src]) { e.textContent = p.files[src]; document.body.append(e); } else await new Promise((ok, no) => { e.src = /^https:/.test(src) ? src : '../' + src; e.onload = ok; e.onerror = () => no(new Error('network')); document.body.append(e); }); }
   }
-  if (!window.crypto || !crypto.subtle || !window.DecompressionStream) { msg('This browser is too old to unlock the page. Please update it.'); $('go').disabled = true; return; }
-  const link = /^#k=([\w-]{43})$/.exec(location.hash); addEventListener('hashchange', () => { if (/^#k=/.test(location.hash)) location.reload(); });
-  if (/^#k=/.test(location.hash)) history.replaceState(null, '', location.pathname); // a private link: take the key out of the address bar at once
+  const link = /^#k=([\w-]{43})$/.exec(location.hash);
+  const gift = /^#gift=([\w-]{102})$/.exec(location.hash);
+  const presenting = /^#gift=/.test(location.hash) || (!link && location.search === '?gift');
+  addEventListener('hashchange', () => { if (/^#(k|gift)=/.test(location.hash)) location.reload(); });
+  if (presenting || /^#k=/.test(location.hash)) history.replaceState(null, '', location.pathname + (presenting ? '?gift' : ''));
+  if (!window.crypto || !crypto.subtle || !window.DecompressionStream) { msg('This browser is too old to unlock the page. Please update it.'); return; }
+  if (presenting) {
+    // The private invitation carries only a password-wrapped key. Never reuse or save a browser login here.
+    document.title = 'Feliz Navidad · Mexico City';
+    document.body.classList.add('gift');
+    document.querySelector('h1').textContent = 'Feliz Navidad';
+    document.querySelector('#login p').textContent = 'Your tour of Mexico City starts at home.';
+    $('go').textContent = 'Open my gift';
+    if (!gift) { msg('Open the original gift link or scan the QR code again.'); return; }
+    const box = fromUrl(gift[1]);
+    addEventListener('pagehide', () => { box.fill(0); document.body.replaceChildren(); });
+    addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+    $('go').disabled = false;
+    $('login').addEventListener('submit', async e => {
+      e.preventDefault();
+      if ($('go').disabled) return;
+      $('go').disabled = true; msg('Opening your gift…', true);
+      let raw;
+      try {
+        const key = await derive($('name').value, $('pass').value, box.slice(0, 16), 900000);
+        raw = new Uint8Array(await decrypt(key, box.slice(16, 28), box.slice(28)));
+      } catch (_) {
+        msg('Check the name and password, or reopen the original gift link.'); $('go').disabled = false; $('pass').select(); return;
+      }
+      try { await load(); } catch (_) { msg('Check your connection and try again.'); $('go').disabled = false; return; }
+      let p;
+      try { p = await open(raw); } catch (_) { msg('This gift link has expired. Ask for a new one.'); return; }
+      box.fill(0); raw.fill(0); $('login').reset();
+      try { await show(p, true); } catch (_) { alert('The city could not load. Check your connection and reopen the gift link.'); }
+    });
+    return;
+  }
   if (link) {
-    msg('Unlocking…', true); $('go').disabled = true; let p; const raw = un64(link[1].replace(/-/g, '+').replace(/_/g, '/') + '=');
+    msg('Unlocking…', true); let p; const raw = fromUrl(link[1]);
     try { await load(); } catch (_) { msg('Could not reach the page. Check the connection and open the link again.'); $('go').disabled = false; return; }
     try { p = await open(raw); } catch (_) { msg('This link no longer works. Ask for a new one.'); } $('go').disabled = false;
     if (p) { store.set(b64(raw), true); await show(p); return; }
   }
   const saved = !link && store.get(); if (saved) { msg('Unlocking…', true); let p; for (const f of FILES) if (!p) try { p = await open(un64(saved), f); } catch (_) { } if (!p) { store.clear(); msg(''); } if (p) { await show(p); return; } }
+  $('go').disabled = false;
   $('login').addEventListener('submit', async e => {
     e.preventDefault(); $('go').disabled = true; msg('Checking…', true); let p, raw;
     try { await load(); } catch (_) { msg('Could not reach the page. Check the connection and try again.'); $('go').disabled = false; return; }
-    for (const f of FILES) if (!p) try { raw = await derive($('name').value, $('pass').value, f); p = await open(raw, f); } catch (_) { } if (!p) { msg('Wrong name or password.'); $('go').disabled = false; $('pass').select(); return; }
+    for (const f of FILES) if (!p) try {
+      const d = await load(f);
+      raw = await derive($('name').value, $('pass').value, d.slice(4, 20), new DataView(d.buffer).getUint32(0));
+      p = await open(raw, f);
+    } catch (_) { }
+    if (!p) { msg('Wrong name or password.'); $('go').disabled = false; $('pass').select(); return; }
     store.set(b64(raw), $('keep').checked); await show(p);
   });
 })();
