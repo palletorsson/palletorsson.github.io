@@ -52,7 +52,15 @@ button:disabled{opacity:.65}:focus-visible{outline:3px solid #2468c8;outline-off
     for (const s of scripts) { const src = s.getAttribute('src'), e = document.createElement('script'); if (p.files[src]) { e.textContent = p.files[src]; document.body.append(e); } else await new Promise((ok, no) => { e.src = /^https:/.test(src) ? src : '../' + src; e.onload = ok; e.onerror = () => no(new Error('network')); document.body.append(e); }); }
   }
   if (!window.crypto || !crypto.subtle || !window.DecompressionStream) { msg('This browser is too old to unlock the page. Please update it.'); $('go').disabled = true; return; }
-  const saved = store.get(); if (saved) { msg('Unlocking…', true); let p; try { p = await open(un64(saved)); } catch (_) { store.clear(); msg(''); } if (p) { await show(p); return; } }
+  const link = /^#k=([\w-]{43})$/.exec(location.hash); addEventListener('hashchange', () => { if (/^#k=/.test(location.hash)) location.reload(); });
+  if (/^#k=/.test(location.hash)) history.replaceState(null, '', location.pathname); // a private link: take the key out of the address bar at once
+  if (link) {
+    msg('Unlocking…', true); $('go').disabled = true; let p; const raw = un64(link[1].replace(/-/g, '+').replace(/_/g, '/') + '=');
+    try { await load(); } catch (_) { msg('Could not reach the page. Check the connection and open the link again.'); $('go').disabled = false; return; }
+    try { p = await open(raw); } catch (_) { msg('This link no longer works. Ask for a new one.'); } $('go').disabled = false;
+    if (p) { store.set(b64(raw), true); await show(p); return; }
+  }
+  const saved = !link && store.get(); if (saved) { msg('Unlocking…', true); let p; try { p = await open(un64(saved)); } catch (_) { store.clear(); msg(''); } if (p) { await show(p); return; } }
   $('login').addEventListener('submit', async e => {
     e.preventDefault(); $('go').disabled = true; msg('Checking…', true); let p, raw;
     try { await load(); } catch (_) { msg('Could not reach the page. Check the connection and try again.'); $('go').disabled = false; return; }
