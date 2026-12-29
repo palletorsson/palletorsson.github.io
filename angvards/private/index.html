@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Ängvards · Familjeplanen</title>
+  <style>
+    :root {color-scheme:light;--ink:#0c303b;--warm:#ffcf78;--paper:#fff5df}
+    *{box-sizing:border-box}
+    body{margin:0;color:var(--ink);font:16px/1.45 "Avenir Next","Trebuchet MS",sans-serif;background:radial-gradient(ellipse at 50% 85%,#285950,transparent 70%),var(--ink);min-height:100svh;display:grid;place-items:center;padding:24px}
+    main{width:min(100%,460px);border-radius:18px;background:var(--paper);overflow:hidden;box-shadow:0 20px 70px #00151c66;outline:1px solid #ffedc329}
+    header{background:var(--ink);text-align:center;padding-top:32px;color:var(--paper)}
+    h1{font:normal clamp(40px,10vw,56px)/1.15 "Iowan Old Style",Georgia,serif;letter-spacing:-.04em;margin:8px 0 -4px}
+    header span{font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:var(--warm);font-weight:bold}
+    header img{display:block;width:100%;height:auto}
+    section{padding:24px clamp(22px,6vw,42px) 28px}
+    p{margin:0 0 16px}
+    label{display:block;font-weight:600;font-size:14px}
+    input,button{width:100%;border:1px solid #b9b49f;border-radius:8px;font:inherit;color:inherit;padding:12px 14px;background:#fffdf6;margin:4px 0 14px}
+    button{font-weight:bold;cursor:pointer;background:#a42343;color:white;margin-bottom:0;border:0}
+    button:hover{background:#841938}
+    button:disabled{opacity:.65}
+    :focus-visible{outline:3px solid #42837a;outline-offset:3px}
+    #msg{margin:0;color:#98283a}
+    #msg:not(:empty){margin-top:12px}
+    small{display:block;text-align:center;margin-top:12px;color:#465853;font-size:13px}
+    iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:white}
+    @media(max-width:500px){body{padding:12px}header{padding-top:22px}}
+  </style>
+</head>
+<body>
+  <main>
+    <header><span>Familjeplanen</span><h1>Ängvards Vänner</h1>
+      <img src="gard.svg" alt="" width="600" height="200"></header>
+    <section>
+      <p id="intro">Öppna din personliga inbjudan eller skanna QR-koden på kortet för att logga in.</p>
+      <form hidden method="post">
+        <label for="name">Förnamn</label>
+        <input id="name" required autocapitalize="words" autocomplete="off" maxlength="64">
+        <label for="pass">Personligt lösenord</label>
+        <input type="password" id="pass" required autocomplete="off" maxlength="96" spellcheck="false">
+        <button>Öppna familjeplanen</button>
+        <small>Inget GitHub-konto behövs.</small>
+      </form>
+      <p role="status" id="msg"></p>
+    </section>
+  </main>
+  <script type="module" src="login.mjs"></script>
+</body>
+</html>
