@@ -6,7 +6,7 @@ const $=id=>document.getElementById(id);
 const form=document.querySelector("form"),button=form.querySelector("button");
 const decode=bytes=>new TextDecoder().decode(bytes);
 
-async function connect({master,access}){
+async function connect({master,access},login){
   const appKey=await planKey(master,"app"),stateKey=await planKey(master,"state");
   master.fill(0);
   const request=async params=>fetch("https://plan-sync-av.major-cup-7350.chatgpt.site/sync",{
@@ -24,7 +24,7 @@ async function connect({master,access}){
     const {revision,sealed}=await r.json();
     const scenario=revision?JSON.parse(decode(await unseal(stateKey,from64(sealed),"state:"+revision))):null;
     window.familyBridge={
-      initial:{revision,scenario},
+      initial:{revision,scenario,login},
       logout:()=>location.reload(),
       reload:load,
       async save(revision,scenario){
@@ -49,9 +49,10 @@ if(fragment){
     $("msg").textContent="Öppnar…";
     let keys;
     try{
-      keys=await unlock(fragment,$("name").value,$("pass").value);
+      const login=$("name").value.trim().toLowerCase();
+      keys=await unlock(fragment,login,$("pass").value);
       form.reset();
-      await connect(keys);
+      await connect(keys,login);
     }catch{
       $("msg").textContent=keys?"Kunde inte hämta planen. Kontrollera uppkopplingen och öppna din inbjudan igen.":"Kontrollera förnamnet, lösenordet och att du öppnat rätt inbjudan.";
       button.disabled=false;
